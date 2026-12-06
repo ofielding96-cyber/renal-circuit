@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { SUB } from '../sim/renal.js';
+import { V, redBloodCellGeo } from './parts.js';
+import { bioMat } from './materials.js';
+
+// Shared building blocks for the renal environments.
+// Substances always use the SAME shape + colour key everywhere (environments, tracker, legends), so pupils who cannot
+// distinguish colours can still tell them apart: water = small blue drop, glucose = yellow hexagon, urea = purple
+// triangle, ions = green cross, red blood cell = red biconcave disc, plasma protein = orange knobbly cluster,
+// ADH = small gold double cone.
+
+export const PICK = { water: 'water molecule', glucose: 'glucose', urea: 'urea', ions: 'ion (sodium)', rbc: 'red blood cell', protein: 'plasma protein', adh: 'ADH (hormone)' };
+const col = (id) => new THREE.Color(SUB[id] ? SUB[id].color : '#f0c040');
+
+function plusGeo(s) {
+  const a = new THREE.BoxGeometry(s * 1.6, s * 0.5, s * 0.5), b = new THREE.BoxGeometry(s * 0.5, s * 1.6, s * 0.5);
+  const pa = a.attributes.position.array, pb = b.attributes.position.array;
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(pa.length + pb.length); pos.set(pa); pos.set(pb, pa.length);
+  const ia = a.index.array, ib = b.index.array, idx = new Uint16Array(ia.length + ib.length); idx.set(ia); ib.forEach((v, i) => { idx[ia.length + i] = v + pa.length / 3; });
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+  return g;
+}
+function dropGeo(s) {
+  const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, y = (t - 0.5) * 2 * s; const r = s * Math.sin(Math.PI * t) * (0.55 + 0.45 * t); pts.push(new THREE.Vector2(Math.max(0.0001, r), y)); }
+  return new THREE.LatheGeometry(pts, 10);
+}
+/** geometry for a substance particle; s = overall size (world units) */
+export function subGeo(id, s = 1) {
+  switch (id) {
+    case 'water': return dropGeo(s * 0.45);
+    case 'glucose': { const g = new THREE.CylinderGeometry(s * 0.6, s * 0.6, s * 0.25, 6); g.rotateX(Math.PI / 2); return g; }
+    case 'urea': { const g = new THREE.CylinderGeometry(s * 0.55, s * 0.55, s * 0.25, 3); g.rotateX(Math.PI / 2); return g; }
+    case 'ions': return plusGeo(s * 0.55);
+    case 'rbc': return redBloodCellGeo(s);
+    case 'protein': return new THREE.IcosahedronGeometry(s * 0.7, 0);
+    case 'adh': { const g = new THREE.OctahedronGeometry(s * 0.45, 0); g.scale(1, 1.6, 1); return g; }
+    default: return new THREE.SphereGeometry(s * 0.4, 8, 6);
+  }
+}
+export function subMat(id, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color: col(id), roughness: 0.45, metalness: 0, emissive: col(id), emissiveIntensity: id === 'rbc' || id === 'protein' ? 0.05 : 0.22, ...extra });
+}
+
+/** smooth tube along a curve */
+export function tubeMesh(curve, r, mat, seg = 64, radial = 16) { return new THREE.Mesh(new THREE.TubeGeometry(curve, seg, r, radial, false), mat); }
+export const curve = (pts, closed = false) => new THREE.CatmullRomCurve3(pts.map(p => Array.isArray(p) ? V(...p) : p), closed, 'centripetal');
+
+/**
+ * Particles that flow along a curve, spread across the tube's cross-section.
+ * types: [{ id, n, size }]. Returns { group, update(dt), speed, meshes }. Each particle type is ONE InstancedMesh (cheap).
+ */
+export function flowAlong(crv, { types, radius = 1, speed = 0.05, rand = Math.random, spin = true } = {}) {
+  const group = new THREE.Group(), parts = [], meshes = {};
+  const frames = crv.computeFrenetFrames(200, false);
+  types.forEach(({ id, n, size = 1 }) => {
+    const m = new THREE.InstancedMesh(subGeo(id, size), subMat(id), n); m.userData.pick = PICK[id] || id; m.frustumCulled = false;
+    group.add(m); meshes[id] = m;
+    for (let i = 0; i < n; i++) {
+      const a = rand() * Math.PI * 2, rr = Math.sqrt(rand()) * radius;
+      parts.push({ m, i, u: rand(), ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, sp: 0.75 + rand() * 0.5, r: new THREE.Euler(rand() * 6, rand() * 6, rand() * 6), w: (rand() - 0.5) * 2 });
+    }
+  });
+  const M = new THREE.Matrix4(), P = V(), Q = new THREE.Quaternion(), S = V(1, 1, 1), Z = V(0, 0, 0);
+  const api = {
+    group, meshes, speed, hideNear: null,
+    update(dt) {
+      for (const p of parts) {
+        p.u = (p.u + dt * api.speed * p.sp) % 1;
+        const k = Math.min(199, Math.floor(p.u * 200));
+        crv.getPointAt(p.u, P);
+        P.addScaledVector(frames.normals[k], p.ox).addScaledVector(frames.binormals[k], p.oy);
+        if (spin) { p.r.x += dt * p.w; p.r.y += dt * p.w * 0.7; }
+        Q.setFromEuler(p.r);
+        // particles about to pass through the camera are hidden (e.g. a red blood cell filling a capillary)
+        M.compose(P, Q, api.hideNear && api.hideNear.cam.position.distanceTo(P) < api.hideNear.r ? Z : S); p.m.setMatrixAt(p.i, M);
+      }
+      Object.values(meshes).forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    }
+  };
+  api.update(0);
+  return api;
+}
+
+/** a soft text label sprite (used sparingly – real labels are the HTML hotspots) */
+export function labelSprite(text, { color = '#ffffff', bg = 'rgba(10,20,30,0.72)', scale = 1, font = 28 } = {}) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = `600 ${font}px system-ui, sans-serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + 24; c.width = w; c.height = font + 18;
+  ctx.font = `600 ${font}px system-ui, sans-serif`;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(0, 0, w, c.height, 10) : ctx.rect(0, 0, w, c.height); ctx.fill();
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 12, c.height / 2 + 1);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(w / c.height * scale, scale, 1); s.userData.noPick = true; s.userData.label = true;
+  return s;
+}
+
+/** arrow made of a shaft and cone */
+export function arrow(from, to, color = 0xffffff, r = 0.08) {
+  const g = new THREE.Group(), d = to.clone().sub(from), L = d.length();
+  const m = new THREE.MeshBasicMaterial({ color });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L * 0.8, 8), m); shaft.position.y = L * 0.4;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(r * 3, L * 0.2, 12), m); head.position.y = L * 0.9;
+  g.add(shaft, head); g.position.copy(from); g.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  g.traverse(o => { o.userData.noPick = true; });
+  return g;
+}
+
+/** a tissue-like material for organs (mottled, soft) */
+export const organMat = (color, extra = {}) => bioMat({ color, roughness: 0.62, mottle: 0.3, mottleScale: 0.6, rimStrength: 0.18, ...extra });
+export const vesselMat = (color, extra = {}) => bioMat({ color, roughness: 0.5, mottle: 0.18, rimStrength: 0.25, ...extra });

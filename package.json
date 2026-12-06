@@ -1,0 +1,19 @@
+{
+  "name": "renal-expedition",
+  "version": "1.0.0",
+  "description": "Renal Expedition: Journey Through the Nephron. GCSE Biology virtual field trip covering AQA 8461 section 4.5.3.3 (water and nitrogen balance). Three.js, no backend.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --minify --sourcemap --target=es2019 --outfile=dist/app.js",
+    "watch": "esbuild src/main.js --bundle --format=iife --sourcemap --target=es2019 --outfile=dist/app.js --watch",
+    "serve": "node scripts/serve.mjs",
+    "test": "node tests/run.mjs",
+    "dev": "esbuild tests/dev/dev.js --bundle --format=iife --outfile=tests/dev/dev.bundle.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
