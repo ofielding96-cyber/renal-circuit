@@ -82,8 +82,9 @@ export function buildMolecules(ctx) {
     const k = Math.min(1, ((t % 8) / 8) / 0.6);
     const e = k * k * (3 - 2 * k);
     inA.position.lerpVectors(startA, V(-1.5, -0.6, UZ), e); inB.position.lerpVectors(startB, V(1.5, -0.6, UZ), e); inC.position.lerpVectors(startC, V(0, 0.3, UZ), e);
-    [inA, inB, inC].forEach(m => { m.visible = k < 1; m.rotation.y = t; });
-    u.visible = k >= 1 || k < 0.05; u.rotation.y = t * 0.4;
+    // reactants approach, then are replaced by the product (never shown overlapping, so the picture is never a wrong molecule)
+    [inA, inB, inC].forEach(m => { m.visible = k < 0.8; m.rotation.y = t; });
+    u.visible = k >= 0.8; u.scale.setScalar(1.4 * Math.min(1, 0.4 + (k - 0.8) * 3)); u.rotation.y = t * 0.4;
     eqL.visible = true;
   });
   env.anchors = { amino: V(-1.6, 0.9, 0.4), ammonia: V(-5.2, 0.9, 0.4), urea: V(0.8, 1.9, UZ + 0.5) };

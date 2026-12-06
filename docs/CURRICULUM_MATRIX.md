@@ -26,7 +26,7 @@ This matrix is the authoritative development checklist. It was written **before*
 | R01 | Water leaves the body via the lungs when we breathe out | Core | Primary | `body` env, stop `b_water`; hotspot `h_lungs`; activity **Water balance board** (`waterBalance`, `src/ui/bodywater.js`) | `ur_q1`, `xa1`, `ft_water_q` | – | hotspot found + checkpoint 1 challenge |
 | R02 | Water, ions and urea are lost from the skin in sweat | Core | Primary | `b_water`; hotspot `h_sweat`; Water balance board; homeostasis simulator scenarios `exercise`, `hot` | `ur_q1`, `xa2`, `ft_water_q` | – | as R01 |
 | R03 | There is no control over water, ion or urea loss by the lungs or skin | Core | Primary | hotspot `h_nocontrol`; Water balance board feedback; simulator (sweat loss continues whatever ADH does) | `ur_q2`, `xa3` | – | as R01 |
-| R04 | Excess water, ions and urea are removed via the kidneys in urine | Core | Primary | `b_kidneys` hotspot `h_kidneys`; `u_pelvis`/`b_urine` hotspots; substance tracker | `ur_q3`, `uf_q1`, `xa4` | – | checkpoint 1 + 7 challenges |
+| R04 | Excess water, ions and urea are removed via the kidneys in urine | Core | Primary | `b_kidneys` hotspot `h_kidneys`; `k_pelvis` / `b_urine` stops (hotspots `h_u_papilla`, `h_u_bladder`); substance tracker | `ur_q3`, `uf_q1`, `xa4` | – | checkpoint 1 + 7 challenges |
 | R05 | If body cells gain or lose too much water by osmosis they do not function efficiently; explain the effect on cells of osmotic changes in body fluids | Core | Primary | **Body cells and osmosis** comparison (`osmosisCells`, `src/ui/bodycells.js`); hotspot `h_cells_osmo`; simulator cell-volume read-out | `ur_q4`, `ft_cells_q`, `xa5`, `xc1` | WS 1.2 (models) | field task `ft_cells` complete |
 | R06 | (HT) Digestion of protein gives excess amino acids, which the liver deaminates to form ammonia | HT | Primary | `molecules` env stop `m_deam`; hotspot `h_deam`; deamination animation | `li_q1`, `xb1` | – | Higher pathway: hotspot + challenge |
 | R07 | (HT) Ammonia is toxic so it is immediately converted to urea for safe excretion | HT | Primary | `m_urea`; hotspots `h_ammonia`, `h_urea_mol`; `b_liver` hotspot `h_liver` (urea carried in blood to kidneys) | `li_q2`, `xb2` | – | as R06 |
@@ -39,7 +39,7 @@ This matrix is the authoritative development checklist. It was written **before*
 | R14 | (HT) This is controlled by negative feedback | HT | Primary | **Homeostasis simulator** (`homeostasis`, `src/ui/simulator.js`) with feedback on/off; hotspot `h_d_feedback` | `ad_q3`, `sim_q1`, `sim_q2`, `xc2`, `x6_adh` | WS 1.2 | Higher: simulator task flag |
 | R15 | (HT) Describe the effect of ADH on the permeability of the kidney tubules | HT | Primary | `duct` env permeability slider (aquaporin density); hotspot `h_d_perm` | `ad_q4`, `inv3_*`, `xb7` | – | Higher: `ft_adh` |
 | R16 | People with kidney failure may be treated by organ transplant or kidney dialysis | Core | Primary | `clinic` env; hotspots `h_c_failure`, `h_c_transplant` | `cl_q1`, `xa7` | – | checkpoint 8 challenge |
-| R17 | Know the basic principles of dialysis; describe how kidney dialysis works | Core | Primary | `dialyser` env; hotspots `h_dy_membrane`, `h_dy_urea`, `h_dy_fluid`, `h_dy_counter`, `h_dy_uf`; investigation **dialysis** | `cl_q2`, `cl_q3`, `inv4_*`, `xa8`, `x6_treat` | **WS 1.4** | `ft_dialysis` + investigation |
+| R17 | Know the basic principles of dialysis; describe how kidney dialysis works | Core | Primary | `dialyser` env; hotspots `h_dy_membrane`, `h_dy_urea`, `h_dy_fluid`, `h_dy_uf`, `h_dy_machine`; investigation **dialysis** | `cl_q2`, `cl_q3`, `inv4_*`, `xa8`, `x6_treat` | **WS 1.4** | `ft_dialysis` + investigation |
 | R18 | Evaluate the advantages and disadvantages of treating organ failure by a mechanical device or by transplant | Core | Primary | **Treatment evaluation** case studies (`treatment`, `src/ui/treatment.js`); hotspot `h_c_compare` | `cl_q4`, `tr_q1`, `x6_treat` | **WS 1.5** | treatment evaluation complete |
 | R19 | Structure of the kidney, nephron and other urinary system parts is **not required** | (rule) | – | All anatomy hotspots classified Support/Beyond; anatomy names never needed for marks | Test `curriculum: no anatomy name required` | – | automated test |
 
@@ -55,7 +55,7 @@ This matrix is the authoritative development checklist. It was written **before*
 | S06 | Proteases digest protein into amino acids | 4.2.2.1 | Support | Allocated → **Digestive** | `h_deam` |
 | S07 | Immune system recognises foreign cells (transplant rejection, immunosuppressants) | 4.3.1.6 | Support | Allocated → **Immune** | `h_c_transplant`, treatment evaluation |
 | S08 | Negative feedback in other hormone systems (thyroxine, adrenaline) | 4.5.3.7 (HT) | Support | Allocated → **Neural** | `h_d_feedback` |
-| S09 | Excretion vs egestion | 4.2.2 / 4.5.3.3 | Support | Supporting (links to **Digestive**) | `h_u_excretion` |
+| S09 | Excretion vs egestion | 4.2.2 / 4.5.3.3 | Support | Supporting (links to **Digestive**) | `h_u_bladder` |
 
 Section numbers S05–S09 were taken from the specification's structure but their pages were not fetched in this session; they are context only and no assessment depends on them.
 

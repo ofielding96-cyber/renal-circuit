@@ -1,29 +1,9 @@
-import { h, openModal } from './dom.js';
-import { CC_STAGES } from '../world/envs/cellcycle.js';
-
-// Evidence cards for the stem cell treatment evaluation (4.1.2.3). Balanced, simplified, non-graphic.
-export const EVIDENCE = [
-  { id: 'e1', side: 'for', title: 'Embryonic stem cells can become any cell type', text: 'Embryonic stem cells can differentiate into most types of human cell, including nerve cells. Adult stem cells from bone marrow can only form a limited range of cell types, mainly blood cells.' },
-  { id: 'e2', side: 'for', title: 'Therapeutic cloning avoids rejection', text: 'If an embryo is produced with the same genes as the patient (therapeutic cloning), stem cells from it would not be rejected by the patient’s immune system.' },
-  { id: 'e3', side: 'against', title: 'Risk of transferring infection', text: 'Stem cells grown in a laboratory could be contaminated with a virus, which could be passed on to the patient.' },
-  { id: 'e4', side: 'against', title: 'Ethical and religious objections', text: 'Collecting embryonic stem cells destroys an early embryo. Some people believe an embryo has a right to life; others think it is acceptable because the embryo is very early and would otherwise be discarded after fertility treatment.' },
-  { id: 'e5', side: 'balance', title: 'Adult stem cells: fewer ethical issues', text: 'Bone marrow stem cells are collected from a consenting adult donor, so there are fewer ethical objections. Bone marrow transplants are already used to treat some blood cancers, but donor cells must be matched or they may be rejected.' },
-  { id: 'e6', side: 'balance', title: 'Evidence is still limited', text: 'Many stem cell treatments are still experimental. Clinical trials are needed to test safety and effectiveness, and treatments can be very expensive.' },
-  { id: 'e7', side: 'for', title: 'Possible future treatments', text: 'Stem cells may one day help treat conditions such as diabetes (making insulin-secreting cells) and paralysis (repairing nerve tissue).' },
-  { id: 'e8', side: 'balance', title: 'Plant meristems', text: 'Plant meristem tissue can differentiate into any type of plant cell throughout the plant’s life. Cloning plants from meristems quickly and cheaply produces identical plants, e.g. to save rare species or grow crops with useful features such as disease resistance.' }
-];
-
-export function openEvidence(app) {
-  app.store.flag('evidenceRead');
-  const tag = (s) => ({ for: ['Benefit', 'ok'], against: ['Risk / objection', 'warn'], balance: ['Context', 'info'] }[s]);
-  openModal({ title: 'Evidence cards: stem cell treatments', wide: true, content: h('div', {},
-    h('p', { class: 'muted small' }, 'Use these cards to answer the stem cells 6-mark question (Exam practice, section D). A good evaluation weighs benefits against risks and reaches a justified conclusion.'),
-    h('div', { class: 'grid2' }, EVIDENCE.map(e => { const [lbl, cls] = tag(e.side); return h('div', { class: 'card ev-card' }, h('span', { class: `status-pill ${cls}` }, lbl), h('h4', {}, e.title), h('p', { class: 'small' }, e.text)); }))) });
-}
+import { h } from './dom.js';
+import { kidneyMinute, permeability, filtrateVolume, DIALYSIS_FLUIDS, NORMAL } from '../sim/renal.js';
 
 /**
- * The controls panel for the current environment (#env-ctrl, bottom right). Rebuilt when the environment changes;
- * live read-outs are refreshed by update().
+ * The controls panel for the current environment (#env-ctrl, bottom right). Rebuilt when the environment or stop
+ * changes; live read-outs are refreshed by update(). Every number shown comes from the shared model (sim/renal.js).
  */
 export class EnvControls {
   constructor(app) {
@@ -41,7 +21,8 @@ export class EnvControls {
     el.append(h('div', { class: 'panel-head' }, h('h3', {}, 'Controls'), tg), body);
     el.classList.toggle('collapsed', this.collapsed);
     B.call(this, env, body, stopId);
-    el.hidden = false;
+    this.pathSwitch(body, stopId);
+    el.hidden = !body.childNodes.length;
   }
   update() { if (this.live) this.live(); }
 
@@ -53,119 +34,86 @@ export class EnvControls {
   check(label, val, onChange) { const cb = h('input', { type: 'checkbox' }); cb.checked = !!val; cb.addEventListener('change', () => onChange(cb.checked)); return h('label', { class: 'chk small' }, cb, label); }
   slider(label, min, max, step, val, fmt, onInput) {
     const out = h('span', { class: 'ec-val' }, fmt(val));
-    const r = h('input', { type: 'range', min, max, step, value: val, 'aria-label': label });
-    r.addEventListener('input', () => { out.textContent = fmt(Number(r.value)); onInput(Number(r.value)); });
+    const r = h('input', { type: 'range', min, max, step, value: val, 'aria-label': label, 'aria-valuetext': fmt(val) });
+    r.addEventListener('input', () => { const v = Number(r.value); out.textContent = fmt(v); r.setAttribute('aria-valuetext', fmt(v)); onInput(v); });
     return h('div', { class: 'ec-row' }, h('label', { class: 'small ec-lbl' }, label, ' ', out), r);
+  }
+  status() { return h('p', { class: 'small ec-stats', role: 'status', 'aria-live': 'polite' }); }
+  tool(label, name) { return h('button', { class: 'btn small', onclick: () => this.app.openTool(name) }, label); }
+
+  /** blood ⇄ filtrate pathway switch, shown wherever the stop has a twin on the other pathway */
+  pathSwitch(body, stopId) {
+    const st = this.app.currentStopDef(); if (!st || !st.twin) return;
+    const other = st.path === 'blood' ? 'filtrate' : 'blood';
+    body.append(h('div', { class: 'ec-path' }, h('span', { class: 'small' }, `Following the ${st.path === 'blood' ? 'BLOOD' : 'FILTRATE'} pathway.`),
+      h('button', { class: 'btn small primary', onclick: () => this.app.switchPathway() }, `⇄ Switch to the ${other} pathway`)));
   }
 
   // ---------------- environments
-  plant(env, body) {
-    body.append(
-      this.seg('Outside solution', [[1, 'Pure water'], [0.5, 'Equal'], [0, 'Concentrated sugar']], env.params.turgor, (v) => env.set('turgor', v)),
-      h('p', { class: 'small muted' }, 'Water moves by osmosis. Watch the vacuole and where the membrane sits against the cell wall.'),
-      this.check('Cut-away view (a slice through the cell)', env.params.cutaway, (v) => env.set('cutaway', v)),
-      h('p', { class: 'small muted' }, 'In the slice: thick green-yellow ring = cellulose cell wall · orange line = cell membrane · pale band = cytoplasm, where the chloroplasts, mitochondria, ribosomes and nucleus are · blue outline = edge of the permanent vacuole (its membrane, the tonoplast, is Beyond GCSE) · inside = cell sap.'));
-    const st = h('p', { class: 'small', role: 'status', 'aria-live': 'polite' });
-    body.append(st);
+  body(env, body, stopId) {
+    if (stopId === 'b_water') body.append(h('p', { class: 'small' }, 'Water leaves the body from the lungs, the skin and the kidneys. Only the kidneys are controlled.'),
+      h('div', { class: 'btn-col' }, this.tool('Water balance board', 'waterBalance'), this.tool('Body cells and osmosis', 'osmosisCells')));
+    else if (stopId === 'b_brain') body.append(h('p', { class: 'small' }, 'Higher Tier: the pituitary gland releases ADH into the blood. The ring shows the negative feedback loop.'),
+      h('div', { class: 'btn-col' }, this.tool('Homeostasis simulator', 'homeostasis')));
+    else if (stopId === 'b_urine') body.append(h('p', { class: 'small' }, 'Urine is stored in the bladder and leaves through the urethra. Removing urea in urine is EXCRETION (waste made by the body’s cells); getting rid of undigested food is egestion.'));
+  }
+  molecules(env, body) {
+    body.append(h('p', { class: 'small' }, 'Higher Tier: excess amino acids cannot be stored. In the liver they are deaminated, forming ammonia, which is toxic. Ammonia is immediately converted into urea, which is safe to transport in the blood.'),
+      h('p', { class: 'small muted' }, 'Molecules hugely enlarged and simplified; the reactions are not shown atom by atom.'));
+  }
+  kidney(env, body) {
+    body.append(this.check('Show labels (names are supporting context)', env.params.labels, (v) => env.set('labels', v)),
+      h('p', { class: 'small muted' }, 'GCSE needs what the kidney DOES. The names of its regions are supporting context.'));
+  }
+  nephron(env, body) {
+    body.append(this.seg('Show', [['both', 'Both'], ['blood', 'Blood only'], ['filtrate', 'Filtrate only']], env.params.path, (v) => env.set('path', v)),
+      this.check('Labels', env.params.labels, (v) => env.set('labels', v)),
+      h('p', { class: 'small muted' }, 'Representative model: proportions simplified and NOT to scale. Blood and filtrate are always in separate tubes.'));
+  }
+  glomerulus(env, body, stopId) {
+    const st = this.status();
+    body.append(this.slider('Blood pressure in the glomerulus', 0.75, 1.25, 0.05, env.params.bpPressure, v => `${Math.round(55 * v)} mmHg`, (v) => env.set('bpPressure', v)), st,
+      h('p', { class: 'small muted' }, 'Filtration is driven by blood pressure and separates by SIZE. Small molecules pass whether useful or waste; cells and large proteins stay in the blood.'));
     let last = null;
-    this.live = () => { const t = env.params.turgor; if (t === last) return; last = t; st.textContent = t === 1 ? 'Turgid: the vacuole is full and the cell presses on its wall.' : t === 0 ? 'Plasmolysed: water has left by osmosis; the membrane has pulled away from the wall.' : 'Flaccid: no net movement of water; the cell is soft.'; };
+    this.live = () => { const p = Math.round(55 * env.params.bpPressure); if (p === last) return; last = p; const v = filtrateVolume(p); st.textContent = `Model: ${p} mmHg → ${v} cm³ of filtrate per minute (both kidneys)${v === 0 ? ' – the pressures balance, so no filtration.' : '.'}`; };
   }
-  bacteria(env, body) {
-    body.append(h('p', { class: 'small muted' }, 'Not all bacteria have these structures. Toggle them to see the basic cell (wall, membrane, cytoplasm, DNA loop, plasmids, ribosomes).'),
-      this.check('Slime capsule (beyond GCSE)', env.params.capsule, (v) => env.set('capsule', v)),
-      this.check('Flagellum', env.params.flagellum, (v) => env.set('flagellum', v)),
-      this.check('Pili (beyond GCSE)', env.params.pili, (v) => env.set('pili', v)));
+  pct(env, body) {
+    const st = this.status();
+    body.append(this.slider('Energy from respiration (for active transport)', 0, 1, 0.05, env.params.energy, v => `${Math.round(v * 100)} %`, (v) => env.set('energy', v)), st,
+      h('p', { class: 'small muted' }, 'Glucose and ions are reabsorbed by active transport (needs energy from the mitochondria). Water follows by osmosis. Most urea stays in the filtrate.'),
+      this.tool('Investigation: selective reabsorption', 'inv:reabs'));
+    let last = null;
+    this.live = () => { const e = env.params.energy; if (e === last) return; last = e; const k = kidneyMinute({ capacity: e }); st.textContent = `Model: glucose in urine ${k.glucose.urine.toFixed(0)} mg/min · water reabsorbed ${k.waterReabsorbedPct.toFixed(1)} %${e < 0.3 ? ' – active transport cannot keep up, so glucose is lost in urine.' : ''}`; };
   }
-  animal(env, body) {
-    const PARTS = [['membrane', 'Cell membrane'], ['cytoplasm', 'Cytoplasm'], ['nucleus', 'Nucleus'], ['mitochondria', 'Mitochondria'], ['ribosomes', 'Ribosomes']];
-    let built = null;
-    const buildBox = h('div', { class: 'ec-build', hidden: true });
-    const sync = () => { env.set('build', built); };
-    PARTS.forEach(([k, l]) => buildBox.append(this.check(l, false, (v) => { built = built || []; if (v) built.push(k); else built = built.filter(x => x !== k); sync(); })));
-    body.append(
-      this.check('Build the cell one structure at a time', false, (v) => { built = v ? [] : null; buildBox.hidden = !v; buildBox.querySelectorAll('input').forEach(c => { c.checked = false; }); sync(); }), buildBox,
-      this.slider('Number of mitochondria', 4, 30, 1, env.params.mitoCount, v => String(v), (v) => env.set('mitoCount', v)),
-      h('p', { class: 'small muted' }, 'Cells that need a lot of energy (e.g. muscle cells, sperm) have many mitochondria.'),
-      this.check('Show ER and Golgi (beyond GCSE)', this.app.settings.get('showEnrichment'), (v) => this.app.settings.set('showEnrichment', v)),
-      this.check('Cut-away view (remove the front of the cell)', !!env.params.cutaway, (v) => env.set('cutaway', v)));
+  loop(env, body) {
+    body.append(this.check('Show the salt gradient in the medulla (Beyond GCSE)', env.params.gradient, (v) => env.set('gradient', v)),
+      h('p', { class: 'small muted' }, 'GCSE: more water and ions are reabsorbed as the filtrate flows along the tubules. HOW the loop of Henle does this is enrichment (Beyond GCSE).'));
   }
-  transport(env, body) {
-    const sim = env.sim;
-    const area = h('div', {});
-    const rebuild = () => {
-      area.innerHTML = '';
-      area.append(this.seg('Process', [['diffusion', 'Diffusion'], ['osmosis', 'Osmosis'], ['active', 'Active transport']], sim.mode, (v) => { env.setSim('mode', v); const id = { diffusion: 't_diff', osmosis: 't_osmo', active: 't_active' }[v]; if (this.app.currentStopDef().id !== id) this.app.travelToId(id); else rebuild(); }));
-      if (sim.mode === 'diffusion') area.append(
-        this.slider('Temperature', 0, 60, 1, sim.temp, v => `${v} °C`, (v) => env.setSim('temp', v)),
-        this.slider('Concentration gradient (% particles starting outside)', 0.5, 1, 0.05, sim.gradient, v => `${Math.round(v * 100)}%`, (v) => env.setSim('gradient', v)),
-        this.slider('Membrane surface area available', 0.25, 1, 0.25, sim.area, v => `${Math.round(v * 100)}%`, (v) => env.setSim('area', v)),
-        this.slider('Diffusion distance (exchange surface thickness)', 1, 6, 0.5, sim.distance, v => `${v} units`, (v) => env.setSim('distance', v)));
-      if (sim.mode === 'osmosis') area.append(this.seg('Outside solution', [['dilute', 'Dilute'], ['equal', 'Equal'], ['concentrated', 'Concentrated']], sim.external, (v) => env.setSim('external', v)),
-        h('p', { class: 'small muted' }, 'Sugar molecules are too large to pass through this partially permeable membrane. Water molecules can.'));
-      if (sim.mode === 'active') {
-        const atpNote = h('p', { class: 'small muted atp-note', hidden: sim.respiration }, 'Simplification: with respiration off, no new ATP is made, so pumping stops once the ATP already in the model is used up. A real cell would also stop actively transporting without respiration, but it holds only a small store of ATP, and in a living cell other processes would fail too.');
-        area.append(this.check('Respiration (mitochondrion supplies ATP)', sim.respiration, (v) => { sim.respiration = v; atpNote.hidden = v; }),
-          h('p', { class: 'small muted' }, 'Carrier proteins pump mineral ions INTO the cell, against the concentration gradient, using energy from respiration. Switching respiration off stops active transport only – diffusion and osmosis carry on, because they need no energy from respiration.'), atpNote);
-      }
-      area.append(h('p', { class: 'small legend' },
-        h('b', { style: { color: '#a08cff' } }, 'Violet = channel protein'), ' (passive: a pore; no energy needed). ',
-        h('b', { style: { color: '#f0a050' } }, 'Orange = carrier protein'), ' (shown here as a pump for active transport, using ATP, pink, to move particles against the gradient – a simplified example: some carrier proteins work passively). Not all diffusion needs a protein: oxygen and carbon dioxide cross the membrane directly. ',
-        sim.mode === 'active' ? 'The pumps are working now.' : `This is PASSIVE ${sim.mode}: net movement is down the gradient and the pumps are idle.`, ' ',
-        h('span', { style: { color: '#5fd0c8' } }, 'Teal heads'), ' and ', h('span', { style: { color: '#d8c896' } }, 'pale tails'), ' = phospholipids (Beyond GCSE).'));
-      area.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => env.reset() }, '↺ Restart')));
-    };
-    rebuild();
-    env.onModeChange = () => rebuild();
-    const stats = h('div', { class: 'ec-stats small', role: 'status' });
-    const spark = h('div', { class: 'spark' });
-    body.append(area, stats, spark, h('p', { class: 'small muted' }, 'ILLUSTRATIVE model: molecules hugely enlarged; random motion simulated.'));
+  duct(env, body) {
+    const st = this.status();
+    body.append(this.slider('ADH in the blood (HT)', 0, 1, 0.01, env.params.adh, v => `${Math.round(v * 100)} %`, (v) => env.set('adh', v)),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { env.set('adh', NORMAL.adh); this.envId = null; this.mount(env, this.stopId); } }, 'Reset to normal')),
+      st, h('p', { class: 'small muted' }, 'Higher Tier: more ADH → more water channels in the duct wall → the duct is more permeable to water → more water reabsorbed → a smaller volume of more concentrated urine.'),
+      this.tool('Investigation: ADH and water reabsorption', 'inv:adh'));
+    let last = null;
+    this.live = () => { const a = env.params.adh; if (a === last) return; last = a; const k = kidneyMinute({ adh: a }); st.textContent = `Permeability ${Math.round(permeability(a) * 100)} % · water reabsorbed ${k.waterReabsorbedPct.toFixed(1)} % of filtrate · urine ${k.urineVolume.toFixed(2)} cm³/min (≈ ${(k.urineVolume * 1.44).toFixed(1)} dm³ per day) · urine concentration ${Math.round(k.urineOsm)} units`; };
+  }
+  clinic(env, body, stopId) {
+    if (stopId === 'c_transplant' || stopId === 'c_room') body.append(this.tool('Evaluate the treatments', 'treatment'));
+    if (stopId !== 'c_transplant') body.append(this.tool('Investigation: the dialysis membrane', 'inv:dialysis'));
+    body.append(h('p', { class: 'small muted' }, 'Simplified, non-clinical models. Patients in the case studies are fictional.'));
+  }
+  dialyser(env, body) {
+    const st = this.status();
+    body.append(this.seg('Dialysis fluid', Object.keys(DIALYSIS_FLUIDS).map(k => [k, { good: 'Appropriate fluid', noGlucose: 'No glucose', badIons: 'Too little sodium', urea: 'Urea added' }[k]]), env.params.fluid, (v) => env.set('fluid', v)),
+      this.check('Fresh fluid flows continuously', env.params.refresh, (v) => env.set('refresh', v)),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => env.reset() }, '↺ Restart the particles')), st,
+      h('p', { class: 'small muted' }, 'The partially permeable membrane lets water, urea, glucose and ions through, but not blood cells or proteins. Particles diffuse randomly; the NET movement is down the concentration gradient.'));
     let tick = 0;
     this.live = () => {
-      if (++tick % 15) return;
-      const s = sim.stats, nm = { o2: 'Oxygen', water: 'Water', ion: 'Mineral ions' }[s.type] || 'Particles';
-      const net = s.down - s.up;
-      stats.innerHTML = '';
-      stats.append(...[h('div', {}, `${nm}: outside ${s.out} · inside ${s.inn}`),
-        h('div', {}, sim.mode === 'active' ? `Ions pumped in: ${s.down} · ATP used: ${s.energy}` : `Crossed in ${s.down} · out ${s.up} · net movement ${net === 0 ? 'none yet' : (net > 0 ? 'IN ' : 'OUT ') + Math.abs(net)}`),
-        sim.mode === 'osmosis' ? h('div', {}, `Sugar: outside ${s.sugarOut ?? '–'} · inside ${s.sugarIn ?? '–'} (cannot cross)`) : null,
-        h('div', {}, `Model time ${Math.round(sim.t || 0)} s`)].filter(Boolean)); // (append(null) would print "null")
-      const f = s.flux, mx = Math.max(4, ...f.map(Math.abs));
-      spark.innerHTML = `<svg viewBox="0 0 160 40" role="img" aria-label="Net flux per second, most recent ${f.length} seconds"><line x1="0" y1="20" x2="160" y2="20" class="zero"/>${f.map((v, i) => `<rect x="${i * 4}" y="${v >= 0 ? 20 - v / mx * 18 : 20}" width="3" height="${Math.abs(v) / mx * 18}" class="${v >= 0 ? 'pos' : 'neg'}"/>`).join('')}</svg><span class="small muted">Net flux (per second)</span>`;
+      if (++tick % 20) return;
+      const c = env.counts(), F = DIALYSIS_FLUIDS[env.params.fluid];
+      st.textContent = `Particles – blood | fluid: urea ${c.blood.urea} | ${c.fluid.urea} · glucose ${c.blood.glucose} | ${c.fluid.glucose} · ions ${c.blood.ions} | ${c.fluid.ions}. ${F.note}`;
     };
-  }
-  cellcycle(env, body) {
-    const cc = env.cc;
-    const playBtn = h('button', { class: 'btn small primary', onclick: () => { env.set('playing', !cc.playing); } });
-    const scrub = h('input', { type: 'range', min: 0, max: 1, step: 0.005, value: cc.u, 'aria-label': 'Position in the cell cycle' });
-    scrub.addEventListener('input', () => { env.set('playing', false); env.set('u', Number(scrub.value)); });
-    const showNames = this.check('Show stage names (mitosis sub-stages are beyond GCSE)', true, (v) => { this.ccNames = v; });
-    this.ccNames = true;
-    const jump = h('div', { class: 'btn-wrap' }, CC_STAGES.map(s => h('button', { class: 'btn small', onclick: () => env.set('stage', s.id) }, s.name)));
-    const stat = h('div', { class: 'ec-stats small', role: 'status', 'aria-live': 'polite' });
-    body.append(h('div', { class: 'row' }, playBtn), scrub,
-      this.slider('Speed', 20, 160, 10, 70, v => `${Math.round(v / 70 * 100)}%`, (v) => env.set('speed', v)),
-      jump, showNames, stat);
-    let last = '';
-    this.live = () => {
-      playBtn.textContent = cc.playing ? '⏸ Pause' : '▶ Play';
-      if (document.activeElement !== scrub) scrub.value = cc.u;
-      const stage = CC_STAGES.find(s => s.id === cc.stage);
-      const sub = this.ccNames && cc.stage === 'mitosis' && cc.sub ? ` – ${cc.sub[0].toUpperCase() + cc.sub.slice(1)} (beyond GCSE name)` : '';
-      const txt = `Stage: ${stage ? stage.name : cc.stage}${sub}. DNA amount: ×${cc.dna}. Nuclei: ${cc.nuclei}. Cells: ${cc.cells}. Chromosomes per nucleus: ${cc.chromCount}${cc.chromatidsPerChrom === 2 ? ' (each made of 2 identical copies)' : ''}.`;
-      if (txt !== last) { last = txt; stat.textContent = txt; }
-    };
-  }
-  stem(env, body) {
-    body.append(h('p', { class: 'small' }, 'Three sources of stem cells: an early embryo, adult bone marrow and a plant meristem. The glowing pathways show the cell types each can become.'),
-      h('button', { class: 'btn small primary', onclick: () => openEvidence(this.app) }, 'Open the evidence cards'),
-      h('p', { class: 'small muted' }, 'Models shown at equal display size; illustrative.'));
-  }
-  lab(env, body, stopId) {
-    const st = env.stations.find(s => 'lab_' + s.def.id === stopId || ({ lab_micro: 'microscopy', lab_osmo: 'osmosis', lab_microbio: 'microbiology' })[stopId] === s.def.id);
-    if (!st) { body.append(h('p', { class: 'small' }, 'Walk to a bench (or use the Stations menu) and select it to enter. Each bench takes you to a different part of cell biology.'), h('button', { class: 'btn small primary', onclick: () => this.app.openStations() }, 'Stations menu')); return; }
-    body.append(h('p', { class: 'small' }, h('strong', {}, st.def.name), ` – ${st.def.sub} (spec ${st.def.spec}).`));
-    if (st.def.inv) body.append(h('button', { class: 'btn small primary', onclick: () => this.app.openInv(st.def.inv) }, 'Start the investigation'));
-    if (st.def.id === 'microbiology') body.append(h('button', { class: 'btn small', onclick: () => this.app.openInv('growth') }, 'Model population growth'));
-    if (st.def.id === 'osmosis') body.append(h('button', { class: 'btn small', onclick: () => this.app.openInv('sav') }, 'Surface area : volume (agar cubes)'));
   }
 }

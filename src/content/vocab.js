@@ -90,7 +90,8 @@ export const SYL = {
   'glomerulus': 'glo·mer·u·lus', 'nephron': 'neph·ron', 'tubule': 'tu·bule', 'excretion': 'ex·cre·tion', 'egestion': 'e·ges·tion', 'urea': 'u·re·a', 'urethra': 'u·re·thra',
   'ureter': 'u·re·ter', 'hypothalamus': 'hy·po·thal·a·mus', 'aquaporin': 'a·qua·por·in', 'microvilli': 'mi·cro·vil·li', 'podocyte': 'pod·o·cyte', 'fenestrae': 'fe·nes·trae',
   'mitochondria': 'mi·to·chon·dri·a', 'concentration gradient': 'con·cen·tra·tion gra·di·ent', 'amino acid': 'a·mi·no ac·id', 'filtrate': 'fil·trate', 'capillary': 'ca·pil·lar·y',
-  'loop of Henle': 'loop of Hen·le', 'kidney failure': 'kid·ney fail·ure'
+  'loop of Henle': 'loop of Hen·le', 'kidney failure': 'kid·ney fail·ure',
+  'concentrated': 'con·cen·trat·ed', 'concentration': 'con·cen·tra·tion', 'evaluate': 'e·val·u·ate', 'pressure': 'pres·sure', 'receptor': 're·cep·tor', 'rejection': 're·jec·tion', 'respiration': 'res·pi·ra·tion'
 };
 
 export const PARTS = {

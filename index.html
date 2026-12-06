@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cellular Expedition – Beyond the Microscope</title>
-  <meta name="description" content="An immersive 3D virtual biology expedition into cells for GCSE Biology, covering AQA GCSE Biology (8461) Section 4.1 Cell biology, including the microscopy, osmosis and microbiology required practicals.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='12' rx='10' ry='8' fill='none' stroke='%2321c7b7' stroke-width='2'/%3E%3Ccircle cx='10' cy='11' r='3.2' fill='%2321c7b7'/%3E%3C/svg%3E">
+  <title>Renal Expedition – Journey Through the Nephron</title>
+  <meta name="description" content="Renal Expedition: From Blood to Urine. An immersive 3D virtual biology expedition through the kidney for GCSE Biology, covering AQA GCSE Biology (8461) 4.5.3.3 Maintaining water and nitrogen balance in the body.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3c-5 0-9 3.5-9 9s4 9 9 9c2 0 3-1.5 3-3s-2-2.5-2-6 2-4.5 2-6-1-3-3-3z' fill='none' stroke='%23d9654e' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,8 +17,8 @@
 
     <header id="topbar">
       <div class="brand">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="brand-icon"><ellipse cx="12" cy="12" rx="10" ry="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="11" r="3.2" fill="currentColor"/><circle cx="16.5" cy="14" r="1.2" fill="currentColor"/></svg>
-        <div><strong data-i18n="app.title">Cellular Expedition</strong><span data-i18n="app.spec">AQA GCSE Biology · 4.1 Cell biology</span></div>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="brand-icon"><path d="M15 3c-5 0-9 3.5-9 9s4 9 9 9c2 0 3-1.5 3-3s-2-2.5-2-6 2-4.5 2-6-1-3-3-3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.5 12h-4M10.5 12c-2 0-2 4-4 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div><strong data-i18n="app.title">Renal Expedition</strong><span data-i18n="app.spec">AQA GCSE Biology · 4.5.3.3 Water and nitrogen balance</span></div>
       </div>
       <div class="location" aria-live="polite">
         <span class="loc-label" data-i18n="hud.location">Location</span>
@@ -33,7 +33,7 @@
       </div>
       <nav class="tools" aria-label="Main tools">
         <button class="tool" id="btn-panel" aria-expanded="true" aria-controls="panel-left" title="Show or hide the checkpoint panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4v16" stroke="currentColor" stroke-width="2"/></svg><span class="t">Checkpoint</span></button>
-        <button class="tool" id="btn-stations" title="Laboratory stations (T)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="4" r="2" fill="currentColor"/><circle cx="19" cy="15" r="2" fill="currentColor"/><circle cx="5" cy="15" r="2" fill="currentColor"/></svg><span class="t">Stations</span></button>
+        <button class="tool" id="btn-map" title="Route map (M)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t" data-i18n="nav.map">Map</span></button>
         <button class="tool" id="btn-journal" title="Field journal (J)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3V3zm3 15h9M9 7h6M9 10h6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Journal</span></button>
         <button class="tool" id="btn-invest" title="Investigations"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Investigate</span></button>
         <button class="tool" id="btn-exam" title="Exam practice"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Exam</span></button>
@@ -51,18 +51,18 @@
 
     <div id="toasts" aria-live="polite"></div>
     <div id="fade" aria-hidden="true"></div>
-    <div id="transition" hidden aria-hidden="true"><div class="tr-rings"><span></span><span></span><span></span></div><p id="transition-text">Miniaturising…</p><p id="transition-sub"></p></div>
+    <div id="transition" hidden aria-hidden="true"><div class="tr-rings"><span></span><span></span><span></span></div><p id="transition-text">Zooming in…</p><p id="transition-sub"></p></div>
     <aside id="card" class="sidecard" hidden aria-live="polite"></aside>
     <div id="modal-root"></div>
   </div>
 
   <div id="loading" role="status" aria-live="polite">
     <div class="load-inner">
-      <svg viewBox="0 0 24 24" class="load-heart" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="11" r="3.2" fill="currentColor"/></svg>
-      <h1>Cellular Expedition</h1>
-      <p class="sub">Beyond the Microscope</p>
+      <svg viewBox="0 0 24 24" class="load-heart" aria-hidden="true"><path d="M15 3c-5 0-9 3.5-9 9s4 9 9 9c2 0 3-1.5 3-3s-2-2.5-2-6 2-4.5 2-6-1-3-3-3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.5 12h-4M10.5 12c-2 0-2 4-4 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      <h1>Renal Expedition</h1>
+      <p class="sub">Journey Through the Nephron · From Blood to Urine</p>
       <div class="load-bar"><div id="load-fill"></div></div>
-      <p id="load-msg">Preparing the laboratory…</p>
+      <p id="load-msg">Preparing the body model…</p>
       <p class="load-tip">Tip: everything you see is generated in your browser – no downloads, accounts or internet needed after the page loads.</p>
     </div>
   </div>

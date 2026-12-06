@@ -60,7 +60,7 @@ async function boot() {
 
   const settings = new Settings();
   const store = new Store();
-  progress(0.02, 'Preparing the laboratory…');
+  progress(0.02, 'Preparing the body model…');
 
   let renderer;
   try {
