@@ -492,12 +492,28 @@ export function carrierProtein(r = 1.3, t = 2.8, color = 0x7a4cc8) {
   return g;
 }
 
-/** red blood cell: biconcave disc (lathe) */
-export function redBloodCellGeo(r = 1) {
-  const pts = [];
-  for (let i = 0; i <= 24; i++) { const x = i / 24; const th = 0.18 + 0.62 * x * x * (1 - x * x) ** 0.5 * 1.4; pts.push(new THREE.Vector2(Math.max(0.001, x) * r, th * r * 0.5)); }
-  for (let i = 24; i >= 0; i--) { const p = pts[i]; pts.push(new THREE.Vector2(p.x, -p.y)); }
-  return new THREE.LatheGeometry(pts, 40);
+/**
+ * Red blood cell: biconcave disc from the Evans–Fung shape equation (axis = +y), radius r.
+ * V1.2: adapted from the Bloodstream Expedition (src/world/cells.js, makeRBCGeometry). It is ONE closed, indexed surface
+ * with a single vertex at each pole and no duplicated seam column, so there are no pin-holes, slits or splits (the
+ * earlier LatheGeometry version had both) and the normals are smooth through the rounded rim.
+ * Proportions: diameter 7.8 µm, centre ≈ 0.8 µm thick, rim ≈ 2.6 µm.
+ */
+export function redBloodCellGeo(r = 1, radial = 32, prof = 12) {
+  const C0 = 0.81, C1 = 7.83, C2 = -4.39, R0 = 3.91, rings = [];
+  for (let i = 1; i <= prof; i++) { const u = i / prof, rho = Math.sin(u * Math.PI / 2); rings.push([rho * r, 0.5 * Math.cos(u * Math.PI / 2) * (C0 + C1 * rho * rho + C2 * rho ** 4) / R0 * r]); }
+  const all = [...rings, ...rings.slice(0, prof - 1).reverse().map(([x, z]) => [x, -z])];
+  const zPole = 0.5 * C0 / R0 * r, pos = [0, zPole, 0];
+  all.forEach(([x, z]) => { for (let j = 0; j < radial; j++) { const a = j / radial * Math.PI * 2; pos.push(Math.cos(a) * x, z, -Math.sin(a) * x); } });
+  pos.push(0, -zPole, 0);
+  const idx = [], rs = (k) => 1 + k * radial, last = pos.length / 3 - 1;
+  for (let j = 0; j < radial; j++) idx.push(0, rs(0) + j, rs(0) + (j + 1) % radial);
+  for (let k = 0; k < all.length - 1; k++) for (let j = 0; j < radial; j++) { const a = rs(k) + j, b = rs(k) + (j + 1) % radial, c = rs(k + 1) + j, d = rs(k + 1) + (j + 1) % radial; idx.push(a, c, b, b, c, d); }
+  const lr = rs(all.length - 1);
+  for (let j = 0; j < radial; j++) idx.push(last, lr + (j + 1) % radial, lr + j);
+  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  return g;
 }
 
 export { rng };

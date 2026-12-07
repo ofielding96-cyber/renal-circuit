@@ -138,3 +138,40 @@ export function cellSheetTexture({ base = '#d9b48c', edge = '#8a5a3c', nucleus =
 }
 /** a texture's repeat as a new clone (so one generated canvas can be tiled differently on different meshes) */
 export function tiled(tex, ru, rv) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(ru, rv); return t; }
+
+/**
+ * V1.2: vessel lining (endothelium) adapted from the Bloodstream expedition's lining texture: flattened cells elongated
+ * along the flow (u), thin darker borders and only faint, pale nuclei – clearly different from the cuboidal tubule
+ * linings. Tileable. Returns { map, bump }. gx = cells along the vessel per repeat, gy = cells around.
+ */
+const _liningCache = new Map();
+export function liningTexture({ tint = '#cf6f7a', gx = 6, gy = 8, size = 256, seed = 77 } = {}) {
+  const key = [tint, gx, gy, size, seed].join('|');
+  if (_liningCache.has(key)) return _liningCache.get(key);
+  const c = canvas(size), ctx = c.getContext('2d'), img = ctx.createImageData(size, size), d = img.data;
+  const b = canvas(size), bctx = b.getContext('2d'), bimg = bctx.createImageData(size, size), bd = bimg.data;
+  const rand = rng(seed), pts = [];
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) pts.push([(i + 0.15 + 0.7 * rand()) / gx, (j + 0.15 + 0.7 * rand()) / gy]);
+  const col = new THREE.Color(tint), sx = gy / gx * 0.45; // anisotropy: cells long along u
+  for (let y = 0; y < size; y++) {
+    const v = y / size, cj = Math.floor(v * gy);
+    for (let x = 0; x < size; x++) {
+      const u = x / size, ci = Math.floor(u * gx);
+      let f1 = 9, f2 = 9;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const p = pts[((cj + dj + gy) % gy) * gx + ((ci + di + gx) % gx)];
+        let dx = p[0] - u, dy = p[1] - v; dx -= Math.round(dx); dy -= Math.round(dy);
+        const dd = Math.hypot(dx * sx * gx, dy * gy);
+        if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+      }
+      const edge = Math.min(1, (f2 - f1) / 0.09), nucleus = Math.max(0, 1 - f1 / 0.16);
+      const fibre = 0.5 + 0.5 * Math.sin((v * gy * 5 + Math.sin(u * Math.PI * 4) * 0.6) * Math.PI * 2);
+      const g = (178 + 52 * edge + 14 * nucleus - 6 * fibre) / 230, o = (y * size + x) * 4;
+      d[o] = Math.min(255, col.r * 255 * g * (1 - 0.06 * nucleus)); d[o + 1] = Math.min(255, col.g * 255 * g); d[o + 2] = Math.min(255, col.b * 255 * g * (1 + 0.1 * nucleus)); d[o + 3] = 255;
+      const bb = 120 + 100 * edge + 30 * nucleus; bd[o] = bd[o + 1] = bd[o + 2] = bb; bd[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0); bctx.putImageData(bimg, 0, 0);
+  const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const out = { map: mk(c, true), bump: mk(b, false) }; _liningCache.set(key, out); return out;
+}

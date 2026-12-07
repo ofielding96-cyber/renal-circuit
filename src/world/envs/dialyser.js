@@ -75,6 +75,11 @@ export function buildDialyser(ctx) {
   const ml = (t, p, o = {}) => { const l = labelSprite(t, o); l.position.copy(p); M0.add(l); return l; };
   ml('Blood ↑', V(-16, MY + 5, 0), { bg: 'rgba(120,20,30,0.85)' }); ml('Dialysis fluid ↓', V(16, MY + 5, 0), { bg: 'rgba(110,80,10,0.88)' }); ml('Partially permeable membrane', V(0, -MY - 5, 0));
   const counter = ml('Urea: blood 0 · fluid 0', V(0, MY + 12, 0));
+  // V1.2: link to the dialyser, the two processes, and what the counts can and cannot show
+  ml('Close-up of the wall of ONE fibre: blood inside it, dialysis fluid outside (countercurrent)', V(0, MY + 19, 0), { px: 0.028, bg: 'rgba(20,50,70,0.88)' });
+  ml('Diffusion: urea moves from high to low concentration through the pores', V(0, -MY - 11, 0), { px: 0.026 });
+  ml('Ultrafiltration (excess water pushed across by pressure) is NOT simulated here', V(0, -MY - 16, 0), { px: 0.026 });
+  ml('Symbolic particles, not to scale. Counts are illustrative: concentration also depends on volume', V(0, -MY - 21, 0), { px: 0.024, bg: 'rgba(40,30,10,0.85)' });
   // particles. Concentrations (g/dm³) are turned into particle numbers with one scale per substance so numbers stay readable.
   const PER = { urea: 14, glucose: 10, ions: 4 }, CAP = low ? 0.5 : 1;
   const TYPES = { urea: [0.9, true], glucose: [1.1, true], ions: [0.8, true], water: [0.7, true], protein: [2.2, false], rbc: [6, false] };
@@ -135,12 +140,12 @@ export function buildDialyser(ctx) {
     const idx = {}; Object.keys(meshes).forEach(k => { idx[k] = 0; });
     for (const x of P) { const m = meshes[x.id]; if (idx[x.id] >= m.instanceMatrix.count) continue; QQ.setFromEuler(new THREE.Euler(t + x.p.x, t, 0)); MM.compose(x.p, QQ, S1); m.setMatrixAt(idx[x.id]++, MM); }
     Object.entries(meshes).forEach(([k, m]) => { m.count = idx[k]; m.instanceMatrix.needsUpdate = true; });
-    tc += dt; if (tc > 0.5) { tc = 0; const c = env.counts(); const ns = labelSprite(`Urea particles – blood: ${c.blood.urea} · fluid: ${c.fluid.urea}`); counter.material.map.dispose(); counter.material = ns.material; counter.scale.copy(ns.scale); }
+    tc += dt; if (tc > 0.5) { tc = 0; const c = env.counts(); const ns = labelSprite(`Urea particles shown – blood side: ${c.blood.urea} · fluid side: ${c.fluid.urea}`); counter.material.map.dispose(); counter.material = ns.material; counter.scale.copy(ns.scale); }
   });
   env.anchors = { fibre: V(-20, openF[0][0] + RF, openF[0][1] - 1), urea: V(-8, MCY + 18, 6), glucose: V(8, MCY + 6, 8), water: V(6, MCY - 20, 8) };
   env.vps = {
     dy_fibres: vp([-14, 26, 196], [0, 2, 0]),
-    dy_membrane: vp([0, MCY + 4, 95], [0, MCY, 0])
+    dy_membrane: vp([0, MCY - 1, 128], [0, MCY - 1, 0])
   };
   env.hsRange = 150;
   return env;

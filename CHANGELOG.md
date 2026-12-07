@@ -1,5 +1,68 @@
 # Changelog
 
+## 1.2.0 – 2026-12-07: anatomical, molecular and visual refinement
+
+A refinement of 1.1, not a rebuild. No checkpoint, question, investigation, hotspot or curriculum classification was added or removed. Saved progress carries over. The full report, the visual acceptance checklist, the performance figures and the limitations are in [docs/V1_2_REFINEMENT.md](docs/V1_2_REFINEMENT.md). Before and after screenshots are in `docs/screenshots/v1.2-before/` and `docs/screenshots/v1.2-after/`.
+
+### Fixed (scientific)
+- **Molecules.**
+  - NH₃ is drawn with three bonded H atoms (trigonal pyramidal, ≈ 107°); there is no floating H.
+  - The R group is labelled as a side chain.
+  - An atom colour legend was added.
+- **Urea.**
+  - Urea formation shows 2 NH₃ + CO₂ → CO(NH₂)₂ + H₂O, with bent water among the products and an atom-conservation line.
+  - It is labelled as a simplified overall reaction (the urea cycle is beyond GCSE).
+  - The deamination and urea scenes no longer show at the same time.
+  - The molecule-sized mitochondria were removed.
+- **Water balance.**
+  - The gauges were relabelled (breathing, sweating for temperature control, regulated by the kidneys).
+  - Thermoregulation and osmoregulation are now explained.
+  - The osmosis red cells show swollen, normal and crenated forms, with “no NET movement”.
+- **Thick ascending limb.** Labelled as impermeable to water.
+- **Collecting duct.** The ADH channel percentage is labelled illustrative.
+- **Dialysis membrane.**
+  - Linked to one dialyser fibre.
+  - Diffusion is distinguished from ultrafiltration (not simulated).
+  - A caveat says counts are not concentrations.
+
+### Fixed (visual and anatomical)
+- **Kidney.**
+  - A continuous, cut-open collecting system (minor calyx cups → major calyces → pelvis → ureter), with no pelvis–ureter gap.
+  - Volumetric pyramids.
+  - Vessels run in the renal columns instead of over the pyramids.
+- **Red blood cells.**
+  - Closed, seam-free biconcave mesh, adapted from the Bloodstream expedition.
+  - Vasa recta red cells are no longer outside a vessel (l_bottom).
+- **Brush border.** Short, round-tipped, densely packed microvilli with distance-based density, replacing long rods.
+- **Aquaporin close-up.** A two-leaflet phospholipid bilayer (heads and tails, adapted from Cells), with aquaporin tetramers that span it, one pore per subunit, a cut-open section and a legend.
+- **Duct opening (d_papilla).** A clean opening on the papilla surface into a minor calyx, replacing the distorted torus; urine stays inside the calyx.
+- **Filtration barrier.** A continuous basement-membrane layer, replacing sticks, with interdigitating foot processes from two podocytes.
+- **Vessel interiors.** Flattened endothelium with faint nuclei, adapted from Bloodstream, distinct from the tubule linings.
+- **Whole body.**
+  - Contoured torso and arms; S-shaped spine with vertebrae; ribs.
+  - Shaped lungs, heart, liver, stomach and intestines.
+  - Muscular bladder with urine and thicker ureters.
+  - New front/back views and a “urinary system only” isolation.
+- **Particles.** Flow particles fade out near the camera and never block the view.
+
+### Changed (interface)
+- Dark, thin scrollbars.
+- Every notification has a dismiss button; scale notifications are smaller and shorter.
+- Labels and hotspots were moved to remove overlaps in the molecule, water-balance, aquaporin and papilla scenes.
+
+### Tests
+- 9 new checks were added:
+  - NH₃ geometry and bonding;
+  - water bend;
+  - atom conservation;
+  - closed RBC mesh;
+  - scene separation;
+  - aquaporins spanning the bilayer;
+  - microvilli size;
+  - pelvis–ureter continuity;
+  - dismissible scale notifications.
+- `npm test -- --browser`: 87 passed, 0 failed (run in this container with software WebGL).
+
 ## 1.1.0 – 2026-12-07: visual and immersive refinement
 
 A refinement of 1.0, not a rebuild. Every tool, question, investigation, hotspot and curriculum classification is kept. See [docs/VISUAL_REFINEMENT.md](docs/VISUAL_REFINEMENT.md) for the full report, measurements and before/after screenshots.

@@ -58,7 +58,8 @@ export function openModal({ title, content, wide = false, className = '', onClos
 
 export function toast(msg, kind = 'info', ms = 4200) {
   const box = document.getElementById('toasts');
-  const t = h('div', { class: `toast ${kind}`, role: kind === 'warn' ? 'alert' : 'status' }, msg);
+  const t = h('div', { class: `toast ${kind}`, role: kind === 'warn' ? 'alert' : 'status' }, h('span', { class: 'toast-msg' }, msg),
+    h('button', { class: 'toast-x', 'aria-label': 'Dismiss notification', onclick: () => t.remove() }, '×'));
   box.append(t);
   setTimeout(() => t.classList.add('out'), ms);
   setTimeout(() => t.remove(), ms + 500);

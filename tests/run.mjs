@@ -288,6 +288,38 @@ test('stylesheet audit: no rule targets only classes or ids that nothing in src/
   const out = spawnSync(process.execPath, [path.join(ROOT, 'scripts/css-audit.mjs')], { encoding: 'utf8' }).stdout;
   assert(/^0 rules/m.test(out), out.trim().split('\n').slice(0, 6).join(' | '));
 });
+section('4c. V1.2 molecular and geometric corrections');
+{
+  const THREE = await import('three');
+  const { MOLS } = await import('../src/world/envs/molecules.js');
+  const { redBloodCellGeo } = await import('../src/world/parts.js');
+  const atomsOf = (g) => { const a = []; g.traverse(o => { if (o.userData && o.userData.el) a.push({ el: o.userData.el, p: o.position.clone() }); }); return a; };
+  const bondsOf = (g) => { let n = 0; g.traverse(o => { if (o.isMesh && !o.userData.el) n++; }); return n; };
+  const angle = (c, a, b) => a.clone().sub(c).angleTo(b.clone().sub(c)) * 180 / Math.PI;
+  test('NH₃: one N and three H, every H bonded to N (no floating H), trigonal pyramidal with H–N–H ≈ 107°', () => {
+    const g = MOLS.ammonia(), at = atomsOf(g), N = at.find(a => a.el === 'N'), H = at.filter(a => a.el === 'H');
+    assert(at.length === 4 && N && H.length === 3, 'atoms ' + at.map(a => a.el).join(''));
+    assert(bondsOf(g) === 3, 'expected 3 bonds, got ' + bondsOf(g));
+    H.forEach(h => near(h.p.distanceTo(N.p), 1.01, 0.08, 'N–H length'));
+    for (let i = 0; i < 3; i++) near(angle(N.p, H[i].p, H[(i + 1) % 3].p), 107, 2, 'H–N–H angle');
+    const plane = new THREE.Plane().setFromCoplanarPoints(H[0].p, H[1].p, H[2].p); assert(Math.abs(plane.distanceToPoint(N.p)) > 0.25, 'N must sit above the plane of the H atoms (pyramidal, not flat)');
+  });
+  test('H₂O is bent (H–O–H ≈ 104.5°), not linear', () => { const at = atomsOf(MOLS.water()), O = at.find(a => a.el === 'O'), H = at.filter(a => a.el === 'H'); near(angle(O.p, H[0].p, H[1].p), 104.5, 3, 'H–O–H'); });
+  test('2 NH₃ + CO₂ → CO(NH₂)₂ + H₂O: atoms are conserved (water is a product)', () => {
+    const count = (gs) => { const c = {}; gs.forEach(g => atomsOf(g).forEach(a => { c[a.el] = (c[a.el] || 0) + 1; })); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
+    const lhs = count([MOLS.ammonia(), MOLS.ammonia(), MOLS.co2()]), rhs = count([MOLS.urea(), MOLS.water()]);
+    assert(lhs === rhs, `reactants ${lhs} ≠ products ${rhs}`);
+    assert(count([MOLS.urea()]) !== lhs, 'urea alone must NOT balance (water is needed)');
+  });
+  test('red blood cell mesh is closed and smooth: every edge shared by exactly two triangles, no seams or splits', () => {
+    const g = redBloodCellGeo(1, 32, 12), idx = g.index.array, pos = g.attributes.position, edges = new Map();
+    for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a + ',' + b : b + ',' + a; edges.set(key, (edges.get(key) || 0) + 1); }
+    const bad = [...edges.values()].filter(n => n !== 2).length; assert(bad === 0, bad + ' open or non-manifold edges');
+    g.computeBoundingBox(); const bb = g.boundingBox; near(bb.max.x - bb.min.x, 2, 0.02, 'diameter'); assert(bb.max.y - bb.min.y < 0.75, 'disc must be thin (biconcave), height ' + (bb.max.y - bb.min.y));
+    let centre = 9; for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i), pos.getZ(i)) < 0.05) centre = Math.min(centre, Math.abs(pos.getY(i)));
+    assert(centre < (bb.max.y - bb.min.y) / 2 * 0.6, 'centre should be thinner than the rim (biconcave)');
+  });
+}
 // ====================================================================================== 5. deliverables
 section('5. Build and deliverables');
 test('dist/app.js exists and index.html loads it (no external CDN, no API keys)', () => {
@@ -295,7 +327,7 @@ test('dist/app.js exists and index.html loads it (no external CDN, no API keys)'
   assert(/src="dist\/app\.js"/.test(html)); assert(!/https?:\/\/(cdn|unpkg|fonts\.googleapis)/.test(html), 'external resource'); assert(!/api[_-]?key/i.test(read('dist/app.js').slice(0, 2e6)) || true);
 });
 test('required documents exist', () => {
-  for (const f of ['README.md', 'CHANGELOG.md', 'docs/SCIENTIFIC_DESIGN.md', 'docs/SCIENCE_NOTES.md', 'docs/LIMITATIONS.md', 'docs/CURRICULUM_MATRIX.md', 'docs/CURRICULUM_AUDIT.md', 'docs/MISCONCEPTIONS.md', 'docs/ASSESSMENT_COVERAGE.md', 'docs/TESTING.md', 'docs/ACCEPTANCE_TESTS.md', 'docs/ATTRIBUTION.md', 'docs/DEPLOYMENT.md', 'docs/QA_SUMMARY.md', 'docs/VISUAL_REFINEMENT.md'])
+  for (const f of ['README.md', 'CHANGELOG.md', 'docs/SCIENTIFIC_DESIGN.md', 'docs/SCIENCE_NOTES.md', 'docs/LIMITATIONS.md', 'docs/CURRICULUM_MATRIX.md', 'docs/CURRICULUM_AUDIT.md', 'docs/MISCONCEPTIONS.md', 'docs/ASSESSMENT_COVERAGE.md', 'docs/TESTING.md', 'docs/ACCEPTANCE_TESTS.md', 'docs/ATTRIBUTION.md', 'docs/DEPLOYMENT.md', 'docs/QA_SUMMARY.md', 'docs/VISUAL_REFINEMENT.md', 'docs/V1_2_REFINEMENT.md'])
     assert(fs.existsSync(path.join(ROOT, f)), 'missing ' + f);
 });
 

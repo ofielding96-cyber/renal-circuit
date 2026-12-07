@@ -161,7 +161,7 @@ export function buildGlomerulus(ctx) {
   G.add(arrows);
   const labels = new THREE.Group();
   const lab = (t, p) => { const l = labelSprite(t); l.position.copy(p); labels.add(l); };
-  lab('Blood in (afferent arteriole)', afferent.getPointAt(0.62).add(V(-34, 0, 10))); lab('Blood out (efferent arteriole)', efferent.getPointAt(0.42).add(V(40, 0, 10)));
+  lab('Blood in (afferent arteriole)', afferent.getPointAt(0.8).add(V(-38, -6, 10))); lab('Blood out (efferent arteriole)', efferent.getPointAt(0.42).add(V(40, 0, 10)));
   lab('Filtrate to the tubule', pctC.getPointAt(0.5).add(V(0, 34, 0))); lab('Capsule space (filtrate)', V(-30, -40, 86));
   G.add(labels);
 
@@ -195,13 +195,13 @@ export function buildGlomerulus(ctx) {
     rbc: L0.getPointAt(0.36),
     capsule: capP,
     filtrate: sph(SPACE + 2, Math.PI * 0.5 - 0.05, 1.9),
-    endo: V(-14, -300 + 26, 36), podo: V(-10, -300 - 14, 38)
+    endo: V(-14, -300 + 26, 36), podo: V(-14, -300 - 6, 30)
   };
   const a = L0.getPointAt(0.30), b = L0.getPointAt(0.345);
   env.vps = {
     g_flow: vp([a.x, a.y, a.z], [b.x, b.y, b.z]),
     g_cap: vp([70, 40, 230], [0, -14, 0]),
-    g_barrier: vp([10, -300 + 34, 178], [30, -300 + 2, 0])
+    g_barrier: vp([10, -300 - 62, 165], [28, -300 + 4, 0])
   };
   env.hsRange = 260;
   return env;
@@ -216,7 +216,7 @@ export function buildGlomerulus(ctx) {
  */
 function buildBarrier(rand, low, albuminTheta) {
   const B = new THREE.Group();
-  const W = 90, D = 70, Y_ENDO = 22, Y_GBM = 8, Y_FOOT = -8;
+  const W = 90, D = 70, Y_ENDO = 22, GBM_TOP = 19.6, GBM_BOT = 2, Y_GBM = (GBM_TOP + GBM_BOT) / 2, Y_FOOT = -1.3;
   // 1. endothelium: a sheet with circular fenestrae (real holes, made with a shape)
   const sh = new THREE.Shape(); sh.moveTo(-W / 2, -D / 2); sh.lineTo(W / 2, -D / 2); sh.lineTo(W / 2, D / 2); sh.lineTo(-W / 2, D / 2); sh.lineTo(-W / 2, -D / 2);
   const holes = [];
@@ -224,24 +224,27 @@ function buildBarrier(rand, low, albuminTheta) {
   const endoGeo = new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelSegments: 2, curveSegments: 14 });
   endoGeo.rotateX(Math.PI / 2); endoGeo.translate(0, Y_ENDO + 1.5, 0);
   const endo = new THREE.Mesh(endoGeo, bioMat({ color: 0xd8848e, roughness: 0.6, mottle: 0.25, rimStrength: 0.2 })); endo.userData.pick = 'capillary lining with pores (fenestrae)'; B.add(endo);
-  // 2. basement membrane: a slab of loosely woven fibres (opaque fibres, no big translucent box)
-  const gbmMat = bioMat({ color: 0x9fb4d4, roughness: 0.8, mottle: 0.2 });
-  const nf = low ? 160 : 420, fib = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 5), gbmMat, nf), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
-  for (let i = 0; i < nf; i++) {
-    const p = V((rand() - 0.5) * (W - 4), Y_GBM + (rand() - 0.5) * 9, (rand() - 0.5) * (D - 4)), dir = V(rand() - 0.5, (rand() - 0.5) * 0.3, rand() - 0.5).normalize(), L = 6 + rand() * 10;
-    Q.setFromUnitVectors(V(0, 1, 0), dir); M.compose(p, Q, V(1, L, 1)); fib.setMatrixAt(i, M);
-  }
-  fib.userData.pick = 'basement membrane (protein mesh)'; B.add(fib);
-  const gbmBack = new THREE.Mesh(new THREE.BoxGeometry(W, 9, D), bioMat({ color: 0x5a6f90, opacity: 0.35, roughness: 0.9, mottle: 0.3 })); gbmBack.position.y = Y_GBM; gbmBack.userData.pick = 'basement membrane (protein mesh)'; B.add(gbmBack);
-  // 3. podocyte foot processes: rounded fingers, alternately from two podocytes, interdigitating, with slits between
-  const footA = bioMat({ color: 0xc8a0dc, roughness: 0.6, mottle: 0.2, rimStrength: 0.2 }), footB = bioMat({ color: 0xa88ad0, roughness: 0.6, mottle: 0.2, rimStrength: 0.2 });
+  // 2. basement membrane (V1.2): ONE continuous gel-like layer of woven protein (not separate sticks), lying directly
+  // under the endothelium with the podocyte feet resting on its underside – the three layers touch, as in the tissue
+  const gc = document.createElement('canvas'); gc.width = gc.height = 256; const gx = gc.getContext('2d');
+  gx.fillStyle = '#9fb2cf'; gx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 520; i++) { gx.strokeStyle = `rgba(${60 + rand() * 40 | 0},${80 + rand() * 40 | 0},${120 + rand() * 50 | 0},${0.25 + rand() * 0.3})`; gx.lineWidth = 0.8 + rand() * 1.4; gx.beginPath(); let x = rand() * 256, y = rand() * 256; gx.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rand() - 0.5) * 70; y += (rand() - 0.5) * 70; gx.quadraticCurveTo(x + (rand() - 0.5) * 30, y + (rand() - 0.5) * 30, x, y); } gx.stroke(); }
+  const gTex = new THREE.CanvasTexture(gc); gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping; gTex.repeat.set(3, 3); gTex.colorSpace = THREE.SRGBColorSpace;
+  const gbmMat = bioMat({ color: 0xffffff, map: gTex, bumpMap: gTex, bumpScale: 0.6, roughness: 0.85, opacity: 0.82, mottle: 0.15 });
+  const gbm = new THREE.Mesh(new THREE.BoxGeometry(W, GBM_TOP - GBM_BOT, D, 1, 1, 1), gbmMat); gbm.position.y = Y_GBM; gbm.userData.pick = 'basement membrane (continuous protein layer)'; B.add(gbm);
+  const M = new THREE.Matrix4();
+  // 3. podocyte foot processes: fingers from TWO podocytes that alternate (interdigitate) along the membrane. Each
+  // podocyte's feet branch from its primary process on one side; neighbouring feet are separated by narrow slits.
+  const footA = bioMat({ color: 0xc8a0dc, roughness: 0.6, mottle: 0.2, rimStrength: 0.2 }), footB = bioMat({ color: 0x9a7ccc, roughness: 0.6, mottle: 0.2, rimStrength: 0.2 });
+  const FL = D * 0.74;
   for (let i = -4; i <= 4; i++) {
-    const fromA = i % 2 === 0, len = D * 0.82, f = new THREE.Mesh(new THREE.CapsuleGeometry(3.4, len, 6, 14), fromA ? footA : footB);
-    f.rotation.x = Math.PI / 2; f.position.set(i * 9.6, Y_FOOT, fromA ? -4 : 4); f.scale.set(1, 1, 0.85); f.userData.pick = 'podocyte foot process'; B.add(f);
+    const fromA = i % 2 === 0, f = new THREE.Mesh(new THREE.CapsuleGeometry(3.4, FL, 6, 14), fromA ? footA : footB);
+    f.rotation.x = Math.PI / 2; f.position.set(i * 9.6, Y_FOOT, fromA ? -D / 2 + 3 + FL / 2 : D / 2 - 3 - FL / 2); f.scale.set(1, 1, 0.85); f.userData.pick = 'podocyte foot process'; B.add(f);
   }
+  [[-1, footA], [1, footB]].forEach(([sg, m]) => { const pp = new THREE.Mesh(new THREE.CapsuleGeometry(5, W - 12, 6, 16), m); pp.rotation.z = Math.PI / 2; pp.position.set(0, Y_FOOT - 4.5, sg * (D / 2 - 1)); pp.userData.pick = 'podocyte primary process'; B.add(pp); });
   // the two podocyte cell bodies below (capsule side), from which the feet come
-  const cbA = new THREE.Mesh(blobGeo(16, { seg: 30, amp: 0.12, seed: 4, sy: 0.55 }), footA); cbA.position.set(-20, Y_FOOT - 16, -D / 2 - 6); cbA.userData.pick = 'podocyte';
-  const cbB = new THREE.Mesh(blobGeo(16, { seg: 30, amp: 0.12, seed: 5, sy: 0.55 }), footB); cbB.position.set(22, Y_FOOT - 16, D / 2 + 6); cbB.userData.pick = 'podocyte';
+  const cbA = new THREE.Mesh(blobGeo(16, { seg: 30, amp: 0.12, seed: 4, sy: 0.55 }), footA); cbA.position.set(-20, Y_FOOT - 18, -D / 2 - 6); cbA.userData.pick = 'podocyte';
+  const cbB = new THREE.Mesh(blobGeo(16, { seg: 30, amp: 0.12, seed: 5, sy: 0.55 }), footB); cbB.position.set(22, Y_FOOT - 18, D / 2 + 6); cbB.userData.pick = 'podocyte';
   B.add(cbA, cbB);
   // labels on the left edge (screen-size, depth-tested) and a filtration-direction arrow
   const lab = (t, y) => { const l = labelSprite(t); l.position.set(W / 2 + 4, y, D / 2 - 2); l.center.set(0, 0.5); B.add(l); };
@@ -261,8 +264,8 @@ function buildBarrier(rand, low, albuminTheta) {
       for (const b of BP) {
         const p = b.p, sp = (b.big ? 7 : 10) * k * dt;
         if (p.y > Y_ENDO + 4) { p.x += (b.hx - p.x) * dt * 0.8 + (rand() - 0.5) * 4 * dt; p.z += (b.hz - p.z) * dt * 0.8 + (rand() - 0.5) * 4 * dt; p.y -= sp; }
-        else if (p.y > Y_GBM + 5) { p.x += (b.hx - p.x) * dt * 4; p.z += (b.hz - p.z) * dt * 4; p.y -= sp; }
-        else if (b.big && !b.passing) { if (b.bounce === 0 && rand() < b.theta) b.passing = true; else { b.bounce += dt; p.y = Y_GBM + 5 + Math.sin(b.bounce * 6) * 1.2; if (b.bounce > 2.5) { p.y = Y_ENDO + 6; reset(b); } } }
+        else if (p.y > GBM_TOP + 2.5) { p.x += (b.hx - p.x) * dt * 4; p.z += (b.hz - p.z) * dt * 4; p.y -= sp; }
+        else if (b.big && !b.passing) { if (b.bounce === 0 && rand() < b.theta) b.passing = true; else { b.bounce += dt; p.y = GBM_TOP + 2.5 + Math.sin(b.bounce * 6) * 1.2; if (b.bounce > 2.5) { p.y = Y_ENDO + 6; reset(b); } } }
         else if (p.y > Y_FOOT + 4.5) { p.x += (b.slit - p.x) * Math.min(1, dt * 3); p.y -= sp; } // drift through the mesh towards a slit
         else { p.x = b.slit; p.y -= sp * 1.2; }                                                  // through the slit, never through a foot
         if (p.y < -38) reset(b);

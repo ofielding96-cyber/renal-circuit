@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeEnv, vp, addLights } from '../envkit.js';
 import { bioMat } from '../materials.js';
 import { V, rng } from '../parts.js';
-import { cellSheetTexture, tiled } from '../textures.js';
+import { cellSheetTexture, liningTexture, tiled } from '../textures.js';
 import { curve, tubeMesh, flowAlong, subGeo, subMat, PICK, labelSprite } from '../renalkit.js';
 
 // Loop of Henle in the medulla (tissue scale; representative, NOT to scale). y = 0 is the cortex/medulla boundary;
@@ -25,7 +25,7 @@ export function buildLoop(ctx) {
   const thinTex = cellSheetTexture({ base: '#ecd8b0', edge: '#a88a62', nucleus: '#8a6a8a', cells: 6, elong: 2.6, seed: 61, tone: 0.08 });
   const thickTex = cellSheetTexture({ base: '#cc8a5c', edge: '#7a4a2c', nucleus: '#6a4a7a', cells: 9, seed: 62 });
   const ductTex = cellSheetTexture({ base: '#c4d8e0', edge: '#6a8a9a', nucleus: '#6a5a96', cells: 8, seed: 63 });
-  const vesTex = cellSheetTexture({ base: '#cc6a74', edge: '#8a3640', nucleus: '#7a3550', cells: 5, elong: 2.4, seed: 64 });
+  const vesTex = liningTexture({ tint: '#d27682', gx: 6, gy: 6, seed: 64 }); // flattened endothelium (Bloodstream lining)
   const tmat = (tex, ru, rv, extra = {}) => bioMat({ color: 0xffffff, map: tiled(tex.map, ru, rv), bumpMap: tiled(tex.bump, ru, rv), bumpScale: 0.5, roughness: 0.7, side: THREE.DoubleSide, clip, mottle: 0.1, rimStrength: 0.15, ...extra });
 
   // descending limb → hairpin → thin start of the ascending limb → thick ascending limb
@@ -36,8 +36,8 @@ export function buildLoop(ctx) {
   const thick = tubeMesh(ascC, 3.9, tmat(thickTex, 18, 2), low ? 40 : 80, low ? 14 : 24); thick.userData.pick = 'ascending limb (thick: pumps out ions)'; G.add(thick);
   const ductC = curve([[26, 16, 0], [26, -40, 0], [26.5, -DEP - 22, 0]]);
   const duct = tubeMesh(ductC, 3.6, tmat(ductTex, 18, 2), low ? 40 : 80, low ? 14 : 24); duct.userData.pick = 'collecting duct'; G.add(duct);
-  const vrC = curve([[-18, 14, 6], [-18, -40, 6], [-17, -DEP - 4, 5], [-11, -DEP - 10, 5], [-5, -DEP - 5, 5], [-3, -60, 7], [-2.5, 14, 8]]);
-  const vr = tubeMesh(vrC, 1.7, tmat(vesTex, 40, 1), low ? 100 : 180, 12); vr.userData.pick = 'capillary beside the loop (vasa recta)'; G.add(vr);
+  const vrC = curve([[-18, 14, 0], [-18, -40, 0], [-17, -DEP - 4, 0], [-11, -DEP - 10, 0], [-4.5, -DEP - 5, 0], [-2.6, -60, 0], [-2.4, 14, 0]]); // on the section plane, so its RBCs are always inside a visible vessel
+  const vr = tubeMesh(vrC, 1.7, tmat(vesTex, 8, 1), low ? 100 : 180, 12); vr.userData.pick = 'capillary beside the loop (vasa recta)'; G.add(vr);
 
   // medulla: neighbouring loops and ducts behind, all running the same way (the striped look of the medulla)
   const bgMat = bioMat({ color: 0xffffff, map: tiled(thinTex.map, 40, 2), roughness: 0.85, mottle: 0.12 });
@@ -74,7 +74,7 @@ export function buildLoop(ctx) {
   const M = new THREE.Matrix4(), P = V(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1), E = new THREE.Euler();
   const labels = new THREE.Group(); G.add(labels);
   const lb = (t, p) => { const l = labelSprite(t); l.position.copy(p); labels.add(l); };
-  lb('Descending limb (thin): water leaves', V(-30, -DEP + 30, 6)); lb('Ascending limb (thick): ions pumped out', V(30, -DEP + 42, 6)); lb('Capillary (vasa recta)', V(-30, -DEP - 6, 8)); lb('Collecting duct', V(40, -DEP + 14, 4));
+  lb('Descending limb (thin): water leaves', V(-30, -DEP + 30, 6)); lb('Ascending limb (thick): ions pumped out – no water can leave', V(30, -DEP + 42, 6)); lb('Capillary (vasa recta)', V(-30, -DEP - 6, 8)); lb('Collecting duct', V(40, -DEP + 14, 4));
   env.params = { gradient: false, labels: true };
   env.onSet.gradient = (v) => { overlay.visible = v; legend.visible = v; };
   env.set('gradient', false);
@@ -89,11 +89,11 @@ export function buildLoop(ctx) {
     }
     out.forEach(o => { o.m.instanceMatrix.needsUpdate = true; });
   });
-  env.anchors = { loop: V(-8, -30, 3), gradient: V(0, -DEP - 6, 4), vasa: V(-18, -60, 8) };
+  env.anchors = { loop: V(-8, -30, 3), gradient: V(0, -DEP - 6, 4), vasa: V(-18, -60, 2.5) };
   env.vps = {
     l_desc: vp([-8, 10, 0], [-8, -40, 0.3]),
     l_bottom: vp([6, -DEP + 22, 92], [4, -DEP + 12, 0]),
-    l_vessel: vp([-18, -20, 6], [-17.6, -80, 5.6])
+    l_vessel: vp([-18, -20, 0], [-17.6, -80, -0.3])
   };
   env.hsRange = 140;
   return env;

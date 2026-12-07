@@ -220,6 +220,43 @@ export async function runBrowser({ ROOT, atest, assert, HOTSPOTS, STOPS }) {
       const lab = await ev(() => { const o = []; window.__expedition.world.current.group.traverse(m => { if (m.userData.labelText) o.push(m.userData.labelText); }); return o.join(' | '); });
       assert(/Simplified size model/.test(lab) && /charge/.test(lab), lab.slice(0, 300));
     });
+    // ---------------- V1.2 visual-geometry checks (these check structure, not appearance)
+    await atest('AT-28 deamination and urea scenes are separate: each stop shows only its own molecules and labels; water is shown as a product', async () => {
+      await ev(() => window.__expedition.travelToId('m_deam')); await pg.waitForTimeout(2500);
+      const vis = (re) => ev((src) => { const re = new RegExp(src); let n = 0; window.__expedition.world.current.group.traverse(o => { if (o.userData.labelText && re.test(o.userData.labelText)) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) n++; } }); return n; }, re.source);
+      assert(await vis(/→ CO\(NH₂\)₂/) === 0, 'urea equation visible at the deamination stop');
+      const mito = await ev(() => { let n = 0; window.__expedition.world.current.group.traverse(o => { if (/mitochondri/i.test(o.userData.pick || '')) n++; }); return n; }); assert(mito === 0, 'no molecule-sized mitochondria');
+      await ev(() => window.__expedition.travelToId('m_urea')); await pg.waitForTimeout(2500);
+      assert(await vis(/Excess amino acid/) === 0, 'deamination labels visible at the urea stop');
+      assert(await vis(/\+  H₂O/) === 1, 'equation with water product not shown');
+      assert(await vis(/Atoms in = atoms out/) === 1, 'atom-conservation note missing');
+    });
+    await atest('AT-29 aquaporins span the bilayer (extend beyond both leaflets of heads) and the bilayer has heads and tails', async () => {
+      await ev(() => window.__expedition.travelToId('d_cell')); await pg.waitForTimeout(3000);
+      const r = await ev(() => { const T = window.__expedition.world.THREE || null; const out = { ch: null, headY: 0, tails: 0 }; const g = window.__expedition.world.current.group; g.updateMatrixWorld(true);
+        g.traverse(o => {
+          if (o.isInstancedMesh && /phospholipid/.test(o.userData.pick || '')) { if (o.geometry.type === 'SphereGeometry') { const m = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) out.headY = Math.max(out.headY, Math.abs(m[i * 16 + 13])); } else out.tails = o.count; }
+          if (o.isMesh && !o.isInstancedMesh && /aquaporin \(water channel: 4/.test(o.userData.pick || '') && o.parent.visible && !out.ch) { o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox; out.ch = [bb.min.y + o.position.y, bb.max.y + o.position.y, o.parent.children.length]; }
+        }); return out; });
+      assert(r.ch, 'no visible aquaporin'); assert(r.tails > 0, 'no lipid tails');
+      assert(r.ch[0] < -r.headY && r.ch[1] > r.headY, `channel y ${r.ch[0].toFixed(2)}..${r.ch[1].toFixed(2)} does not span heads at ±${r.headY.toFixed(2)}`);
+      assert(r.ch[2] === 4, 'tetramer should have 4 subunits, got ' + r.ch[2]);
+    });
+    await atest('AT-30 PCT brush border: microvilli are short (≈ 1 µm), round-tipped and densely packed on the apical membrane', async () => {
+      await ev(() => window.__expedition.travelToId('p_lumen')); await pg.waitForTimeout(3000);
+      const r = await ev(() => { let o2 = null; window.__expedition.world.current.group.traverse(o => { if (o.isInstancedMesh && /microvilli/.test(o.userData.pick || '')) o2 = o; }); if (!o2) return null; o2.geometry.computeBoundingBox(); const bb = o2.geometry.boundingBox; return { h: bb.max.y - bb.min.y, w: bb.max.x - bb.min.x, base: bb.min.y, n: o2.count, type: o2.geometry.type }; });
+      assert(r, 'no microvilli'); assert(r.h <= 1.2 && r.h / r.w > 3, `height ${r.h} width ${r.w}`); assert(Math.abs(r.base) < 0.05, 'microvilli must start on the membrane'); assert(r.type === 'CapsuleGeometry', r.type); assert(r.n > 8000, 'count ' + r.n);
+    });
+    await atest('AT-31 kidney collecting system: the pelvis and ureter are one continuous surface (no gap) and the cut-open calyces are drawn', async () => {
+      await ev(() => window.__expedition.travelToId('k_cut')); await pg.waitForTimeout(3000);
+      const r = await ev(() => { const o = { pel: null, cal: 0 }; window.__expedition.world.current.group.traverse(m => { if (m.isMesh && m.userData.pick === 'renal pelvis') { m.geometry.computeBoundingBox(); o.pel = [m.geometry.boundingBox.max.y, m.geometry.boundingBox.min.y]; } if (m.isMesh && m.userData.pick === 'minor calyx') o.cal++; }); return o; });
+      assert(r.pel && r.pel[1] < -8, 'pelvis surface does not continue into the ureter: ' + JSON.stringify(r.pel)); assert(r.cal >= 7, 'minor calyces: ' + r.cal);
+    });
+    await atest('AT-32 scale notifications are small and dismissible', async () => {
+      await ev(() => window.__expedition.travelToId('b_whole')); await pg.waitForTimeout(2500); await ev(() => window.__expedition.travelToId('k_cut')); await pg.waitForTimeout(1500);
+      const r = await ev(() => { const t = document.querySelector('#toasts .toast.small'); if (!t) return null; const b = t.querySelector('.toast-x'); const ok = !!b && !!b.getAttribute('aria-label'); b && b.click(); return { ok, gone: !document.body.contains(t) }; });
+      assert(r && r.ok, 'no small dismissible scale toast'); assert(r.gone, 'toast not dismissed');
+    });
     await atest('AT-22 no runtime errors were logged during the whole walkthrough', async () => { assert(!errs.length, errs.join(' | ')); });
   } finally { await browser.close(); srv.close(); }
 }

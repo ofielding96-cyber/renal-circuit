@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { h } from './dom.js';
 import { setParticleFocus, getParticleFocus, particleIds } from '../world/renalkit.js';
 import { kidneyMinute, permeability, filtrateVolume, DIALYSIS_FLUIDS, NORMAL } from '../sim/renal.js';
@@ -58,7 +59,13 @@ export class EnvControls {
 
   // ---------------- environments
   body(env, body, stopId) {
-    if (stopId === 'b_water') body.append(h('p', { class: 'small' }, 'Water leaves the body from the lungs, the skin and the kidneys. Only the kidneys are controlled.'),
+    // V1.2: anatomical views. Front / back move the camera (the guided stop is restored by “Front”); “Urinary system”
+    // fades every other organ.
+    const nav = this.app.nav;
+    const look = (pos, at) => nav.fadeTo(() => { nav.pos.set(...pos); nav.setLook(new THREE.Vector3(...at).sub(nav.pos)); nav.applyCamera(); });
+    body.append(this.seg('View', [['front', 'Front'], ['back', 'Back']], 'front', (v) => v === 'front' ? nav.resetPosition() : look([0.3, 1.0, -14.5], [0, 0.6, -0.8])));
+    body.append(this.seg('Show', [['all', 'Whole body'], ['urinary', 'Urinary system only']], env.params.view || 'all', (v) => env.set('view', v)));
+    if (stopId === 'b_water') body.append(h('p', { class: 'small' }, 'Water is lost during breathing, through sweating and in urine. Sweating is regulated to control body TEMPERATURE (thermoregulation). Only the kidneys adjust how much water is lost to keep the blood’s water content constant (osmoregulation).'),
       h('div', { class: 'btn-col' }, this.tool('Water balance board', 'waterBalance'), this.tool('Body cells and osmosis', 'osmosisCells')));
     else if (stopId === 'b_brain') body.append(h('p', { class: 'small' }, 'Higher Tier: the pituitary gland releases ADH into the blood. The ring shows the negative feedback loop.'),
       h('div', { class: 'btn-col' }, this.tool('Homeostasis simulator', 'homeostasis')));

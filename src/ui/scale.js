@@ -120,7 +120,7 @@ export class ScaleHud {
       if (!first) {
         this.el.classList.remove('flash'); void this.el.offsetWidth; this.el.classList.add('flash');
         const dir = prev && ORDER.indexOf(lv) > ORDER.indexOf(prev) ? 'Zoomed in' : 'Zoomed out';
-        toast(h('span', {}, h('strong', {}, `${prev && prev !== 'room' && lv !== 'room' ? dir + ' → ' : ''}${LEVELS[lv].name}. `), LEVELS[lv].dims), 'info', 5000);
+        toast(h('span', {}, h('strong', {}, `${prev && prev !== 'room' && lv !== 'room' ? dir + ' → ' : ''}${LEVELS[lv].name}. `), LEVELS[lv].dims), 'info small', 3500);
       }
     }
     // steps available for this subject

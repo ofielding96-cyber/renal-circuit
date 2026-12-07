@@ -7,6 +7,7 @@ import { buildKidney } from './envs/kidney.js';
 import { buildNephron } from './envs/nephron.js';
 import { buildGlomerulus } from './envs/glomerulus.js';
 import { buildPCT } from './envs/pct.js';
+import { setFlowCamera } from './renalkit.js';
 import { buildLoop } from './envs/loop.js';
 import { buildDuct } from './envs/duct.js';
 import { buildClinic } from './envs/clinic.js';
@@ -31,7 +32,7 @@ const HS_RANGE = { body: 30, molecules: 40, kidney: 60, nephron: 110 };
  */
 export class World {
   constructor(scene, camera, renderer, qualityName = 'high') {
-    this.scene = scene; this.camera = camera; this.renderer = renderer;
+    this.scene = scene; this.camera = camera; this.renderer = renderer; setFlowCamera(camera);
     this.qualityName = qualityName; this.q = QUALITY[qualityName].q;
     this.envs = {}; this.current = null; this.bioPaused = false;
     this.glow = glowTexture(64);

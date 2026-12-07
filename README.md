@@ -115,6 +115,7 @@ npm run serve
 * [Testing](docs/TESTING.md).
 * [Acceptance tests](docs/ACCEPTANCE_TESTS.md).
 * [QA summary](docs/QA_SUMMARY.md).
+* [Visual refinement 1.1](docs/VISUAL_REFINEMENT.md) and [1.2 anatomical, molecular and visual refinement](docs/V1_2_REFINEMENT.md), including the visual acceptance checklist.
 * [Deployment](docs/DEPLOYMENT.md).
 * [Attribution](docs/ATTRIBUTION.md).
 * [Changelog](CHANGELOG.md).

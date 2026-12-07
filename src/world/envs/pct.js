@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeEnv, vp, addLights, cytosol } from '../envkit.js';
 import { bioMat } from '../materials.js';
 import { V, rng, blobGeo } from '../parts.js';
-import { cellSheetTexture, tiled } from '../textures.js';
+import { cellSheetTexture, liningTexture, tiled } from '../textures.js';
 import { curve, tubeMesh, flowAlong, subGeo, subMat, PICK, labelSprite } from '../renalkit.js';
 
 // Proximal convoluted tubule (cell scale; ≈ 1 unit ≈ 1 µm, molecules hugely enlarged).
@@ -68,15 +68,28 @@ export function buildPCT(ctx) {
   const fLow = new THREE.Mesh(new THREE.PlaneGeometry(LEN, RC - RL), faceMat); fLow.position.set(0, -(RL + RC) / 2, 0);
   const fUp = new THREE.Mesh(new THREE.PlaneGeometry(LEN, RC - RL), faceMat); fUp.position.set(0, (RL + RC) / 2, 0); fUp.rotation.z = Math.PI;
   fLow.userData.pick = fUp.userData.pick = 'tubule cell (cut open: nucleus, mitochondria, microvilli)'; faces.add(fLow, fUp); G.add(faces);
-  // brush border: a dense carpet of short microvilli on the apical surface
-  const NMV = low ? 6000 : 20000, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1);
-  const mv = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 1.3, 5, 1), bioMat({ color: 0xf6d6ac, clip, roughness: 0.6, mottle: 0.15 }), NMV);
-  for (let i = 0; i < NMV; i++) { const a = rand() * Math.PI * 2, x = (rand() - 0.5) * (LEN - 1); Q.setFromUnitVectors(V(0, 1, 0), V(0, -Math.cos(a), -Math.sin(a))); M.compose(V(x, Math.cos(a) * (RL - 0.6), Math.sin(a) * (RL - 0.6)), Q, V(1, 0.8 + rand() * 0.4, 1)); mv.setMatrixAt(i, M); }
+  // brush border (V1.2): short, closely packed, round-tipped microvilli standing ON the apical membrane (about 1 µm
+  // tall and 0.1 µm wide, so roughly 10 : 1). Real brush borders are far denser than can be drawn; instances are
+  // concentrated where the camera looks closely (level of detail) and the apical texture carries the rest.
+  // jittered grid (no bare gaps): fine spacing in the near part of the tubule, coarser further away
+  const spots = [], near = -12;
+  for (const [x0, x1, d] of [[-LEN / 2 + 0.4, near, low ? 0.5 : 0.34], [near, LEN / 2 - 0.4, low ? 1.0 : 0.62]]) {
+    const nA = Math.round(2 * Math.PI * RL / d);
+    for (let x = x0; x < x1; x += d) for (let j = 0; j < nA; j++) spots.push([x + (rand() - 0.5) * d * 0.8, (j + 0.5 + (rand() - 0.5) * 0.8) / nA * Math.PI * 2]);
+  }
+  const NMV = spots.length, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1), Qt = new THREE.Quaternion();
+  const mvGeo = new THREE.CapsuleGeometry(0.11, 0.6, 2, low ? 5 : 6); mvGeo.translate(0, 0.38, 0); // base sits on the membrane
+  const mv = new THREE.InstancedMesh(mvGeo, bioMat({ color: 0xf8dcb4, clip, roughness: 0.55, mottle: 0.1, rimStrength: 0.25 }), NMV);
+  spots.forEach(([x, a], i) => {
+    Q.setFromUnitVectors(V(0, 1, 0), V(0, -Math.cos(a), -Math.sin(a)));
+    Qt.setFromEuler(new THREE.Euler((rand() - 0.5) * 0.2, 0, (rand() - 0.5) * 0.2)); Q.multiply(Qt);
+    M.compose(V(x, Math.cos(a) * (RL + 0.02), Math.sin(a) * (RL + 0.02)), Q, V(1, 0.85 + rand() * 0.3, 1)); mv.setMatrixAt(i, M);
+  });
   mv.userData.pick = 'microvilli (brush border)'; G.add(mv);
 
   // ---------------------------------------------------------------- surrounding tissue and capillaries
-  const endoTex = cellSheetTexture({ base: '#d07a84', edge: '#9a4854', nucleus: '#7a3a60', cells: 5, elong: 2.4, seed: 15 });
-  const capMat = bioMat({ color: 0xffffff, map: tiled(endoTex.map, 10, 1), bumpMap: tiled(endoTex.bump, 10, 1), bumpScale: 0.5, roughness: 0.6, side: THREE.DoubleSide, clip, rimStrength: 0.15 });
+  const endoTex = liningTexture({ tint: '#d47c86', gx: 6, gy: 6, seed: 15 }); // flattened endothelium (Bloodstream lining)
+  const capMat = bioMat({ color: 0xffffff, map: tiled(endoTex.map, 3, 1), bumpMap: tiled(endoTex.bump, 3, 1), bumpScale: 0.35, roughness: 0.6, side: THREE.DoubleSide, clip, rimStrength: 0.15 });
   const capC = curve([[-LEN / 2 - 10, CAPY + 2, -4], [-20, CAPY - 1, 0], [20, CAPY + 1, 0], [LEN / 2 + 10, CAPY - 2, -3]]);
   const capW = tubeMesh(capC, CAPR, capMat, 60, 24); capW.userData.pick = 'capillary'; G.add(capW);
   const cap2C = curve([[-LEN / 2 - 10, 34, -22], [0, 38, -26], [LEN / 2 + 10, 33, -20]]);

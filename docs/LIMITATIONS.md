@@ -70,5 +70,12 @@ Renal Expedition is a **teaching model**. Its numbers are rounded typical values
   * The loop's gradient overlay displays a known result; the **countercurrent mechanism is not simulated**.
   * Particle movement is illustrative; only the numbers in the panels come from the model.
 * **Performance (1.1).** Under software rendering, the hairpin stop, the nephron overview and the duct close-up run more slowly than in 1.0 on High quality. Low quality recovers most of the difference. No real device was measured.
+* **Visual models (1.2).** 1.2 corrected the molecules, the kidney collecting system, the brush border, the aquaporin membrane, the filtration barrier, the duct opening, the bladder and the vasa recta. Not rebuilt in 1.2:
+  * the glomerular tuft and podocyte bodies at the g_flow and g_cap stops;
+  * the nephron-overview path and its junction with the collecting duct;
+  * the painted section in the PCT cut-open view;
+  * global lighting.
+
+  See [V1_2_REFINEMENT.md](V1_2_REFINEMENT.md) §8.
 * **Remaining visual issues (1.1).** These are listed in [VISUAL_REFINEMENT.md](VISUAL_REFINEMENT.md) §6, for example some long 3D labels are partly clipped by side panels at 1280 × 800.
 * **Reference images.** The supplied reference images were treated as copyrighted and were not embedded or traced. All 3D models and diagrams are original procedural geometry.

@@ -100,7 +100,11 @@ export function buildNephron(ctx) {
   const fade = (objs, on) => objs.forEach(o => o.traverse(m => { if (m.material && !m.userData.label) { if (m.material.userData.base == null) m.material.userData.base = m.material.opacity; m.material.transparent = !on || m.material.userData.base < 1; m.material.opacity = on ? m.material.userData.base : 0.12; m.material.depthWrite = on; m.material.needsUpdate = true; } }));
   const bloodObjs = () => G.children.filter(o => o.userData.pick && /arteriole|capillar|glomerulus|venule/.test(o.userData.pick)).concat([glom, ...bFlows.map(f => f.group)]);
   env.onSet.path = (v) => { fade([tubule, duct, cap, fFlow.group, dFlow.group], v !== 'blood'); fade(bloodObjs(), v !== 'filtrate'); };
-  env.onSet.labels = (v) => labels.concat(zoneLabels).forEach(l => { l.visible = v; });
+  // at the close DCT view only the labels of what is framed are shown (none clipped at the screen edges)
+  let curVp = 'n_overview';
+  const showL = () => { const v = env.params.labels; labels.concat(zoneLabels).forEach(l => { l.visible = v && (curVp !== 'n_dct' || /DCT|Collecting/.test(l.userData.labelText || '')); }); };
+  env.onSet.labels = (v) => { env.params.labels = v; showL(); };
+  env.onEnterVp = (id) => { curVp = id; showL(); };
   const Mx = new THREE.Matrix4(), Px = V();
   env.updaters.push((dt) => {
     fFlow.update(dt); dFlow.update(dt); bFlows.forEach(f => f.update(dt));
