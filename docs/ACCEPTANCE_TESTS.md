@@ -1,6 +1,6 @@
 # Renal acceptance tests
 
-Each test below is automated in `tests/browser.mjs` (ids AT-01 to AT-22). The browser tests run against the **built** app (`index.html` + `dist/app.js`) in headless Chromium with software WebGL. They run with:
+Each test below is automated in `tests/browser.mjs` (ids AT-01 to AT-27). The browser tests run against the **built** app (`index.html` + `dist/app.js`) in headless Chromium with software WebGL. They run with:
 
 ```bash
 npm test -- --browser
@@ -35,7 +35,12 @@ The latest results are in [QA_SUMMARY.md](QA_SUMMARY.md) and `tests/results/last
 | AT-19 | Low graphics quality loads | Load `?quality=low`; check the world reports “low”; no errors |
 | AT-20 | The Foundation pathway keeps HT material available and labelled | Switch to Foundation; open the ADH challenge; it is labelled Higher Tier |
 | AT-21 | A tablet-portrait viewport keeps the navigation bar on screen | Resize to 820 × 1100; check the navbar is in view |
-| AT-22 | No runtime errors anywhere in the walkthrough | Error log empty at the end |
+| AT-23 | (1.1) No fixed panels overlap at six viewports, also with large text and dyslexia font | At 1920 × 1080, 1600 × 900, 1366 × 768, 1280 × 800, 1024 × 768 and 820 × 1100 (and large text + dyslexia at 1366 × 768 and 1024 × 768): checkpoint panel, scale HUD, tracker and controls do not overlap each other, the top bar or the navbar, nothing is off-screen and the top bar does not overflow |
+| AT-24 | (1.1) Compact tracker | At the hairpin stop: at least four `role="meter"` bars with values 0–100, the denominator (“filtered at the glomerulus”) is stated, red blood cells and proteins are shown as kept, Details opens and closes the full table, the panel collapses; water after the loop is between 5 % and 30 % of the filtered amount |
+| AT-25 | (1.1) Focus mode | Focus mode hides both side columns, keeps the navbar, shows a restore button, and the restore button brings the panels back |
+| AT-26 | (1.1) Highlight one substance | At the tubule cell, choosing “Glucose only” leaves glucose opaque and fades water and urea; “All particles” restores them |
+| AT-27 | (1.1) Model honesty statements | The loop controls say the countercurrent mechanism is not simulated; the barrier scene carries the “Simplified size model … charge and shape” label |
+| AT-22 | No runtime errors anywhere in the walkthrough (runs last) | Error log empty at the end |
 
 ## Model and curriculum acceptance criteria (automated, `tests/run.mjs`)
 

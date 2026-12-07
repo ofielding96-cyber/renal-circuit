@@ -38,7 +38,7 @@ const NOTES = {
   loop: 'ILLUSTRATIVE: the loop is drawn much shorter and wider than in reality; not to scale.',
   d_lumen: 'Calibrated (1 unit = 1 µm). Molecules hugely enlarged.', d_blood: 'Calibrated (1 unit = 1 µm). Molecules hugely enlarged.', d_papilla: 'Calibrated (1 unit = 1 µm).', d_cell: 'Calibrated close-up (1 unit = 1 nm). Water channels simplified.',
   clinic: 'Real human scale (illustrative room).',
-  dy_fibres: 'Calibrated (1 unit = 20 µm). Fibre bundle simplified – a real dialyser has about 10 000 fibres.', dy_membrane: 'Calibrated close-up (1 unit = 1 nm). Molecules shown at about true relative size; pores simplified.'
+  dy_fibres: 'Fibres calibrated (1 unit = 20 µm, a fibre ≈ 0.2 mm wide). A short section of the cartridge, cut open: a real dialyser has about 10 000 fibres in a tube about 4 cm wide and 25 cm long.', dy_membrane: 'Calibrated close-up (1 unit = 1 nm). Molecules shown at about true relative size; pores simplified.'
 };
 const SCREEN_MM_PER_PX = 25.4 / 96; // CSS pixel ≈ 0.26 mm
 
@@ -68,14 +68,22 @@ export class ScaleHud {
     this.barWrap = h('div', { class: 'scale-bar-wrap' }, this.barEl = h('div', { class: 'scale-bar' }), this.barLbl = h('span', { class: 'scale-bar-lbl' }));
     this.mag = h('div', { class: 'scale-note mag' });
     this.pauseBtn = h('button', { class: 'btn small', id: 'btn-pause', 'aria-pressed': 'false', onclick: () => this.togglePause() }, '⏸ ' + t('scale.pause') + ' (B)');
-    this.el = h('div', { id: 'scale-hud', role: 'region', 'aria-label': 'Scale' },
-      stepRow, this.live, this.dims, this.barWrap, this.mag, this.note,
+    // V1.1: one row (the level steps) by default; sizes, scale bar, magnification and tools on request
+    const open = app.settings.get('scaleOpen') === true;
+    this.more = h('div', { class: 'scale-more', id: 'scale-more' }, this.dims, this.barWrap, this.mag, this.note,
       h('div', { class: 'scale-tools' }, this.pauseBtn,
         h('button', { class: 'btn small', id: 'btn-compare', onclick: () => this.openCompare() }, '📏 ' + t('scale.compare')),
         h('button', { class: 'btn small', id: 'btn-specimen', onclick: () => openInspector(app) }, '🔬 ' + t('scale.inspector'))));
-    document.getElementById('app').append(this.el);
+    this.tg = h('button', { class: 'scale-toggle', 'aria-expanded': String(open), 'aria-controls': 'scale-more', title: 'Show or hide sizes, the scale bar and the size tools', onclick: () => this.setOpen(!this.el.classList.contains('open')) }, open ? '▾' : '▸');
+    this.el = h('div', { id: 'scale-hud', role: 'region', 'aria-label': 'Scale', class: open ? 'open' : '' },
+      h('div', { class: 'scale-head' }, stepRow, this.tg), this.live, this.more);
+    document.getElementById('hud-left').append(this.el);
   }
 
+  setOpen(on) {
+    this.el.classList.toggle('open', on); this.tg.setAttribute('aria-expanded', String(on)); this.tg.textContent = on ? '▾' : '▸';
+    this.app.settings.set('scaleOpen', on);
+  }
   levelOf(stop) { return stop.level; }
   /** travel to the same subject at another level */
   jump(k) {

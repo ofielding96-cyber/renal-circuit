@@ -38,9 +38,19 @@ export function subGeo(id, s = 1) {
     default: return new THREE.SphereGeometry(s * 0.4, 8, 6);
   }
 }
+const SUB_MATS = new Set(); let particleFocus = null;
+const applyFocus = (m) => { const on = !particleFocus || m.userData.subId === particleFocus; m.transparent = !on || m.userData.baseTransparent; m.opacity = on ? m.userData.baseOpacity : 0.1; m.depthWrite = on; m.needsUpdate = true; };
 export function subMat(id, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color: col(id), roughness: 0.45, metalness: 0, emissive: col(id), emissiveIntensity: id === 'rbc' || id === 'protein' ? 0.05 : 0.22, ...extra });
+  const m = new THREE.MeshStandardMaterial({ color: col(id), roughness: 0.45, metalness: 0, emissive: col(id), emissiveIntensity: id === 'rbc' || id === 'protein' ? 0.05 : 0.22, ...extra });
+  m.userData.subId = id; m.userData.baseOpacity = m.opacity; m.userData.baseTransparent = m.transparent; SUB_MATS.add(m);
+  if (particleFocus) applyFocus(m);
+  return m;
 }
+/** V1.1 "isolate a substance": every other particle type fades to 10 % (they stay visible as faint context). null = all. */
+export function setParticleFocus(id) { particleFocus = id || null; SUB_MATS.forEach(applyFocus); }
+export const getParticleFocus = () => particleFocus;
+/** substance ids that have particles in an environment's scene */
+export function particleIds(group) { const s = new Set(); group.traverse(o => { const id = o.material && o.material.userData && o.material.userData.subId; if (id) s.add(id); }); return [...s]; }
 
 /** smooth tube along a curve */
 export function tubeMesh(curve, r, mat, seg = 64, radial = 16) { return new THREE.Mesh(new THREE.TubeGeometry(curve, seg, r, radial, false), mat); }
@@ -53,11 +63,11 @@ export const curve = (pts, closed = false) => new THREE.CatmullRomCurve3(pts.map
 export function flowAlong(crv, { types, radius = 1, speed = 0.05, rand = Math.random, spin = true } = {}) {
   const group = new THREE.Group(), parts = [], meshes = {};
   const frames = crv.computeFrenetFrames(200, false);
-  types.forEach(({ id, n, size = 1 }) => {
+  types.forEach(({ id, n, size = 1, radius: tr }) => {
     const m = new THREE.InstancedMesh(subGeo(id, size), subMat(id), n); m.userData.pick = PICK[id] || id; m.frustumCulled = false;
     group.add(m); meshes[id] = m;
     for (let i = 0; i < n; i++) {
-      const a = rand() * Math.PI * 2, rr = Math.sqrt(rand()) * radius;
+      const a = rand() * Math.PI * 2, rr = Math.sqrt(rand()) * (tr ?? radius); // per-type spread: big particles stay near the axis so they never poke through the wall
       parts.push({ m, i, u: rand(), ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, sp: 0.75 + rand() * 0.5, r: new THREE.Euler(rand() * 6, rand() * 6, rand() * 6), w: (rand() - 0.5) * 2 });
     }
   });
@@ -82,8 +92,13 @@ export function flowAlong(crv, { types, radius = 1, speed = 0.05, rand = Math.ra
   return api;
 }
 
-/** a soft text label sprite (used sparingly – real labels are the HTML hotspots) */
-export function labelSprite(text, { color = '#ffffff', bg = 'rgba(10,20,30,0.72)', scale = 1, font = 28 } = {}) {
+/**
+ * A text label sprite (used sparingly – the real labels are the HTML hotspots).
+ * V1.1: labels have a CONSTANT SIZE ON SCREEN (sizeAttenuation off), so they no longer become enormous when the camera
+ * is close, and they are depth-tested, so they are hidden behind tissue instead of showing through it.
+ * `scale` is kept for compatibility: values ≥ 4 give a slightly larger heading.
+ */
+export function labelSprite(text, { color = '#ffffff', bg = 'rgba(10,20,30,0.78)', scale = 1, font = 28, px = null } = {}) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
   ctx.font = `600 ${font}px system-ui, sans-serif`;
   const w = Math.ceil(ctx.measureText(text).width) + 24; c.width = w; c.height = font + 18;
@@ -91,8 +106,9 @@ export function labelSprite(text, { color = '#ffffff', bg = 'rgba(10,20,30,0.72)
   ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(0, 0, w, c.height, 10) : ctx.rect(0, 0, w, c.height); ctx.fill();
   ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 12, c.height / 2 + 1);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  s.scale.set(w / c.height * scale, scale, 1); s.userData.noPick = true; s.userData.label = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, sizeAttenuation: false }));
+  const hgt = px || (scale >= 4 ? 0.046 : 0.04); // fraction of the viewport height
+  s.scale.set(w / c.height * hgt, hgt, 1); s.userData.noPick = true; s.userData.label = true; s.userData.labelText = text; s.renderOrder = 5;
   return s;
 }
 

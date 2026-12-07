@@ -38,6 +38,7 @@
         <button class="tool" id="btn-invest" title="Investigations"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Investigate</span></button>
         <button class="tool" id="btn-exam" title="Exam practice"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Exam</span></button>
         <button class="tool" id="btn-badges" title="Badges"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Badges</span></button>
+        <button class="tool icon" id="btn-focus" aria-pressed="false" title="Focus mode: hide the side panels (V)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span class="sr">Focus mode</span></button>
         <button class="tool icon" id="btn-audio" aria-pressed="false" title="Sound on/off"><span aria-hidden="true" id="audio-icon"></span><span class="sr">Sound</span></button>
         <button class="tool icon" id="btn-settings" title="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="6" r="2.3" fill="currentColor"/><circle cx="15" cy="12" r="2.3" fill="currentColor"/><circle cx="7" cy="18" r="2.3" fill="currentColor"/></svg><span class="sr">Settings</span></button>
         <button class="tool icon" id="btn-full" title="Full screen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sr">Full screen</span></button>
@@ -45,8 +46,14 @@
       </nav>
     </header>
 
-    <aside id="panel-left" class="panel" aria-label="Checkpoint information"></aside>
-    <aside id="env-ctrl" class="panel" aria-label="Environment controls" hidden></aside>
+    <!-- Layout slots: panels stack inside two columns, so they can never overlap each other or the navigation bar -->
+    <div id="hud-left" class="hud-col">
+      <aside id="panel-left" class="panel" aria-label="Checkpoint information"></aside>
+    </div>
+    <div id="hud-right" class="hud-col">
+      <aside id="env-ctrl" class="panel" aria-label="Environment controls" hidden></aside>
+    </div>
+    <button id="focus-exit" class="btn" hidden title="Show the panels again (V)">◧ Show panels</button>
     <div id="navbar" role="toolbar" aria-label="Navigation controls"></div>
 
     <div id="toasts" aria-live="polite"></div>

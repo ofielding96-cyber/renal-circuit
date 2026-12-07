@@ -31,28 +31,55 @@ export function trackerData(stageId, adh = NORMAL.adh) {
   const amt = stageAmounts(k, stageId);
   const wB = amt.water.blood, wT = amt.water.tubule;
   const rows = SUBSTANCES.map(s => {
-    const a = amt[s.id];
+    const a = amt[s.id], f = k[s.id].filtered, e = k[s.id].entering;
     const conc = (x, w) => (s.id === 'water' || s.id === 'rbc' || w <= 0) ? null : x / w; // mg per cm³ = g per dm³
-    return { id: s.id, name: s.name, unit: s.unit, blood: a.blood, tubule: a.tubule, reabsorbed: a.reabsorbed, cBlood: conc(a.blood, wB), cTubule: conc(a.tubule, wT) };
+    return {
+      id: s.id, name: s.name, unit: s.unit, blood: a.blood, tubule: a.tubule, reabsorbed: a.reabsorbed, cBlood: conc(a.blood, wB), cTubule: conc(a.tubule, wT),
+      filtered: f, entering: e,
+      // compact view: share of the FILTERED amount still in the filtrate (each substance's own 100 %), or null before filtration
+      pctOfFiltered: stageId === 'artery' || f <= 0 ? null : 100 * a.tubule / f,
+      // retention: share of what entered the kidney that was never filtered (stays in the blood)
+      pctRetained: e > 0 ? 100 * (1 - f / e) : null
+    };
   });
   return { k, rows, ok: conserved(k), stage: STAGES.find(x => x.id === stageId) };
 }
 
+const BAR_SUBS = ['water', 'glucose', 'urea', 'ions'], KEPT_SUBS = ['rbc', 'protein'];
+const SHORT = { water: 'Water', glucose: 'Glucose', urea: 'Urea', ions: 'Ions', rbc: 'Red blood cells', protein: 'Large proteins' };
+const pctTxt = (p) => p >= 99.95 ? '100 %' : p >= 10 ? `${Math.round(p)} %` : p >= 0.05 ? `${p.toFixed(1)} %` : '0 %';
+
+/**
+ * The substance tracker (V1.1).
+ * COMPACT (default): stage, pathway, a one-line explanation and four bars. Each bar is the amount still in the filtrate
+ * as a percentage of the amount of THAT substance filtered at the glomerulus, so every bar has its own, stated 100 %:
+ * the bars are not on a common amount scale. Red blood cells and large proteins get a "kept in the blood" indicator.
+ * DETAIL (one click): every number from V1.0 – amount and concentration tables and the conservation check.
+ * The whole tracker can also be collapsed to its title bar.
+ */
 export class Tracker {
   constructor(app) {
     this.app = app; this.stage = null; this.adh = null; this.view = app.settings.get('trackerView') || 'amount';
+    this.detail = app.settings.get('trackerDetail') === true;
     this.live = h('div', { class: 'sr-only', 'aria-live': 'polite' });
     this.body = h('div', { class: 'tr-body', id: 'tracker-body' });
-    this.toggle = h('button', { class: 'icon-btn', 'aria-expanded': 'true', 'aria-controls': 'tracker-body', title: 'Show or hide the substance tracker', onclick: () => this.setOpen(this.body.hidden) }, '–');
+    this.expandBtn = h('button', { class: 'btn small tr-expand', 'data-act': 'expand', 'aria-expanded': String(this.detail), 'aria-controls': 'tracker-detail', onclick: () => this.setDetail(!this.detail) }, this.detail ? 'Less ▴' : 'Details ▾');
+    this.toggle = h('button', { class: 'icon-btn', 'aria-expanded': 'true', 'aria-controls': 'tracker-body', title: 'Collapse or open the substance tracker', 'aria-label': 'Collapse or open the substance tracker', onclick: () => this.setOpen(this.body.hidden) }, '–');
     this.el = h('aside', { id: 'tracker', class: 'panel', 'aria-label': 'Substance tracker' },
       h('div', { class: 'panel-head' }, h('h3', {}, 'Substance tracker'), this.toggle), this.body, this.live);
-    document.getElementById('app').append(this.el);
+    document.getElementById('hud-right').prepend(this.el);
     this.setOpen(app.settings.get('tracker') !== false, true);
   }
   setOpen(on, silent) {
     this.body.hidden = !on; this.toggle.textContent = on ? '–' : '+'; this.toggle.setAttribute('aria-expanded', String(on));
     this.el.classList.toggle('collapsed', !on);
     if (!silent) this.app.settings.set('tracker', on);
+  }
+  setDetail(on) {
+    this.detail = !!on; this.app.settings.set('trackerDetail', this.detail);
+    this.expandBtn.setAttribute('aria-expanded', String(this.detail)); this.expandBtn.textContent = this.detail ? 'Less ▴' : 'Details ▾';
+    const d = this.body.querySelector('#tracker-detail'); if (d) { d.hidden = !this.detail; if (this.detail && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); }
+    this.el.classList.toggle('detail', this.detail);
   }
   setView(v) {
     this.view = v; this.app.settings.set('trackerView', v);
@@ -79,27 +106,54 @@ export class Tracker {
 
   render(stage, adh) {
     const D = trackerData(stage, adh), conc = this.view === 'concentration';
+    const R = Object.fromEntries(D.rows.map(r => [r.id, r]));
     const b = this.body; b.innerHTML = '';
     const idx = STAGES.findIndex(s => s.id === stage);
-    b.append(h('ol', { class: 'tr-stages', 'aria-label': 'Stages along the nephron' }, STAGES.map((s, i) => h('li', { class: i === idx ? 'on' : i < idx ? 'past' : '', title: s.name, 'aria-current': i === idx ? 'step' : null }, h('span', { class: 'sr-only' }, s.name)))),
-      h('p', { class: 'tr-stage' }, h('strong', {}, D.stage.name), stage === 'urine' ? ` · ADH ${Math.round(adh * 100)} %` : ''));
+    const path = this.app.store.data.path;
+    b.append(h('ol', { class: 'tr-stages', 'aria-label': `Stage ${idx + 1} of ${STAGES.length} along the nephron` }, STAGES.map((s, i) => h('li', { class: i === idx ? 'on' : i < idx ? 'past' : '', title: s.name, 'aria-current': i === idx ? 'step' : null }, h('span', { class: 'sr-only' }, s.name)))),
+      h('p', { class: 'tr-stage' }, h('strong', {}, D.stage.name), stage === 'urine' ? ` · ADH ${Math.round(adh * 100)} %` : '',
+        path ? h('span', { class: `tr-path ${path}` }, path === 'blood' ? ' · following the blood' : ' · following the filtrate') : null));
+
+    // ---- compact bars
+    const bars = h('div', { class: 'tr-bars' });
+    if (stage === 'artery') bars.append(h('p', { class: 'tr-none small' }, 'Nothing has been filtered yet: all of every substance is still in the blood.'));
+    else {
+      bars.append(h('p', { class: 'tr-denom small', id: 'tr-denom' }, 'Still in the filtrate, as % of the amount of that substance filtered at the glomerulus (each bar has its own 100 %).'));
+      BAR_SUBS.forEach(id => {
+        const r = R[id], p = r.pctOfFiltered, w = Math.max(p > 0 ? 1.5 : 0, Math.min(100, p));
+        const amtTxt = `${fmt(r.tubule)} of ${fmt(r.filtered)} ${r.unit} filtered`;
+        bars.append(h('div', { class: `tr-bar-row tr-${id}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(p * 10) / 10), 'aria-valuetext': `${SHORT[id]}: ${pctTxt(p)} of the filtered amount still in the filtrate (${amtTxt})`, 'aria-describedby': 'tr-denom', title: amtTxt },
+          h('span', { class: 'tr-lbl' }, subIcon(id, 14), ' ', SHORT[id]),
+          h('span', { class: 'tr-track', 'aria-hidden': 'true' }, h('span', { class: 'tr-fill', style: { width: w + '%', background: SUBSTANCES.find(s => s.id === id).color } })),
+          h('span', { class: 'tr-pct' }, pctTxt(p))));
+      });
+    }
+    b.append(bars);
+    b.append(h('div', { class: 'tr-kept small', 'aria-label': 'Kept in the blood (not filtered)' },
+      h('span', { class: 'tr-kept-t' }, 'Kept in the blood:'),
+      ...KEPT_SUBS.map(id => h('span', { class: `tr-kept-item tr-${id}`, title: `${SHORT[id]}: ${pctTxt(R[id].pctRetained)} of what enters the kidney stays in the blood – too large to be filtered` }, subIcon(id, 13), ' ', SHORT[id], ' ', h('strong', {}, pctTxt(R[id].pctRetained))))));
+
+    // ---- detail (every V1.0 number)
+    const det = h('div', { class: 'tr-detail', id: 'tracker-detail' });
+    det.hidden = !this.detail;
     const seg = h('div', { class: 'seg small', role: 'group', 'aria-label': 'Tracker view' },
       ...[['amount', 'Amount'], ['concentration', 'Concentration']].map(([v, l]) => h('button', { 'aria-pressed': String(this.view === v), onclick: () => { this.setView(v); this.update(); } }, l)));
-    b.append(seg);
+    det.append(seg);
     const filtrateCol = stage === 'artery' ? null : stage === 'urine' ? 'In urine' : 'In filtrate';
     const head = h('tr', {}, h('th', { scope: 'col' }, 'Substance'), h('th', { scope: 'col' }, 'In blood'), filtrateCol ? h('th', { scope: 'col' }, filtrateCol) : null);
     const rows = D.rows.map(r => {
-      const val = (x, c) => conc ? (r.id === 'water' ? `${fmt(x)} cm³` : r.id === 'rbc' ? (x > 0 ? 'present' : 'none') : c == null ? '–' : `${fmt(c)} g/dm³`) : (r.id === 'rbc' ? (x > 0 ? 'all of them' : 'none') : `${fmt(x)} ${r.unit}`);
-      return h('tr', { class: 'tr-' + r.id }, h('th', { scope: 'row' }, subIcon(r.id), ' ', r.name),
+      const val = (x, c) => conc ? (r.id === 'water' ? `${fmt(x)} cm³` : r.id === 'rbc' ? (x > 0 ? 'present' : 'none') : c == null ? '–' : `${fmt(c)} g/dm³`) : (r.id === 'rbc' ? (x > 0 ? 'all' : 'none') : `${fmt(x)} ${r.unit}`);
+      return h('tr', { class: 'tr-' + r.id }, h('th', { scope: 'row' }, subIcon(r.id), ' ', SHORT[r.id]),
         h('td', {}, val(r.blood, r.cBlood)), filtrateCol ? h('td', { class: r.tubule > 0 ? '' : 'zero' }, val(r.tubule, r.cTubule)) : null);
     });
-    b.append(h('table', { class: 'tr-table small' }, h('caption', { class: 'sr-only' }, `${conc ? 'Concentrations' : 'Amounts per minute'} at: ${D.stage.name}`), h('thead', {}, head), h('tbody', {}, rows)));
-    b.append(h('p', { class: 'tr-note small muted' }, conc
+    det.append(h('table', { class: 'tr-table small' }, h('caption', { class: 'sr-only' }, `${conc ? 'Concentrations' : 'Amounts per minute'} at: ${D.stage.name}`), h('thead', {}, head), h('tbody', {}, rows)));
+    det.append(h('p', { class: 'tr-note small muted' }, conc
       ? 'Concentration = how much substance is dissolved in each dm³ of liquid. It rises when water is removed, even if no substance is added.'
       : 'Amount = how much substance passes per minute through both kidneys (model values). Amounts are never created: they are filtered, reabsorbed or left in the urine.'));
-    b.append(h('p', { class: 'tr-insight small' }, insight(stage, D, conc)));
-    b.append(h('p', { class: `tr-check small ${D.ok ? 'ok' : 'bad'}` }, D.ok ? '✓ Conservation check: for every substance, amount filtered = amount reabsorbed + amount in urine.' : '⚠ Model conservation check failed.'));
-    if (this.app.store.data.path) b.append(h('p', { class: 'small muted' }, `You are following the ${this.app.store.data.path === 'blood' ? 'BLOOD' : 'FILTRATE'} pathway.`));
+    det.append(h('p', { class: `tr-check small ${D.ok ? 'ok' : 'bad'}` }, D.ok ? '✓ Conservation check: for every substance, amount filtered = amount reabsorbed + amount in urine.' : '⚠ Model conservation check failed.'));
+    b.append(h('div', { class: 'tr-foot' }, this.expandBtn, h('span', { class: `tr-ok small ${D.ok ? 'ok' : 'bad'}`, title: 'Model conservation check (details in the expanded view)' }, D.ok ? '✓ conserved' : '⚠ check failed')), det,
+      h('p', { class: 'tr-insight small' }, insight(stage, D, conc)));
+    this.el.classList.toggle('detail', this.detail);
   }
 }
 

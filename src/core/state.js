@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = {
   quality: 'auto', reducedMotion: prefersReduced, mouseLock: false, sensitivity: 1, invertY: false,
   moveSpeed: 4, flightSpeed: 9, audio: false, volume: 0.6, autoNarrate: false,
   largeText: false, dyslexia: false, syllables: false, wordParts: true, showEnrichment: true, highContrast: false,
-  lang: 'en-GB', speechRate: 0.95, bioSpeed: 1, tracker: true, trackerView: 'amount', cinematicSeen: false
+  lang: 'en-GB', speechRate: 0.95, bioSpeed: 1, tracker: true, trackerView: 'amount', trackerDetail: false, scaleOpen: false, focusMode: false, cinematicSeen: false
 };
 
 function freshProgress() {

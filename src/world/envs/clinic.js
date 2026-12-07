@@ -54,8 +54,21 @@ export function buildClinic(ctx) {
   const armrest = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.6), chairMat); armrest.position.set(-2.08, 0.73, -1.75); G.add(armrest);
   // ---------------- dialysis machine
   const mach = new THREE.Group(); mach.position.set(-1.2, 0, -2.4); G.add(mach);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.35, 0.55), new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.5 })); body.position.y = 0.68; mach.add(body);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('Dialysis', 'Session 2 h 10 min · 4 h', '', 512, 360), toneMapped: false })); screen.position.set(0, 1.22, 0.28); screen.rotation.x = -0.2; mach.add(screen);
+  // V1.1: a rounded housing on a wheeled base, a tilted screen unit on top, a darker front panel and an IV pole with fluid bags
+  const rr = (w, h, r) => { const sh = new THREE.Shape(), x = -w / 2, y = -h / 2; sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r); sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h); sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return sh; };
+  const mShell = new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.42 }), trim = new THREE.MeshStandardMaterial({ color: 0x5a7a90, roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a3640, roughness: 0.6 });
+  const bodyG = new THREE.ExtrudeGeometry(rr(0.6, 1.05, 0.08), { depth: 0.48, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 8 }); bodyG.translate(0, 0, -0.24);
+  const body = new THREE.Mesh(bodyG, mShell); body.position.y = 0.66; mach.add(body);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.6), trim); base.position.y = 0.1; mach.add(base);
+  [[-0.29, -0.24], [0.29, -0.24], [-0.29, 0.24], [0.29, 0.24]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(x, 0.045, z); mach.add(w); });
+  const panel = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(0.5, 0.62, 0.04), { depth: 0.01, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xd2dce4, roughness: 0.5 })); panel.position.set(0, 0.8, 0.262); mach.add(panel);
+  const mHead = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(0.56, 0.36, 0.05), { depth: 0.08, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }), dark); mHead.position.set(0, 1.42, 0.02); mHead.rotation.x = -0.25; mach.add(mHead);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('Dialysis', 'Session 2 h 10 min · 4 h', '', 512, 320), toneMapped: false })); screen.position.set(0, 0, 0.1); mHead.add(screen);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 10), trim); neck.position.set(0, 1.25, 0); mach.add(neck);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0xb0bac2, metalness: 0.6, roughness: 0.3 })); pole.position.set(-0.3, 1.55, -0.2); mach.add(pole);
+  const hook = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.012), pole.material); hook.position.set(-0.3, 1.98, -0.2); mach.add(hook);
+  [-0.4, -0.2].forEach(x => { const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.12, 4, 10), new THREE.MeshStandardMaterial({ color: 0xd8eef8, transparent: true, opacity: 0.7, roughness: 0.2 })); bag.scale.z = 0.5; bag.position.set(x, 1.85, -0.2); mach.add(bag); });
+  [[-0.18, 0.58], [-0.06, 0.58], [0.06, 0.58]].forEach(([x, y], i) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 12), new THREE.MeshStandardMaterial({ color: [0x40a060, 0xd0a030, 0xc04040][i], roughness: 0.4 })); k.rotation.x = Math.PI / 2; k.position.set(x, y, 0.275); mach.add(k); });
   const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x8a96a0, metalness: 0.4, roughness: 0.4 })); pump.rotation.x = Math.PI / 2; pump.position.set(-0.13, 0.88, 0.29); mach.add(pump);
   const rollers = new THREE.Group(); for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0x404850 })); r.rotation.x = Math.PI / 2; r.position.set(Math.cos(i * Math.PI) * 0.06, Math.sin(i * Math.PI) * 0.06, 0); rollers.add(r); }
   rollers.position.copy(pump.position).add(V(0, 0, 0.02)); mach.add(rollers);
@@ -101,7 +114,7 @@ export function buildClinic(ctx) {
   board.position.set(W - 0.03, 1.55, -1.5); board.rotation.y = -Math.PI / 2; board.userData.pick = 'comparison board'; G.add(board);
 
   env.updaters.push((dt, t) => { flows.forEach(f => f.update(dt)); rollers.rotation.z -= dt * 4; });
-  env.anchors = { patient: V(-2.4, 1.6, -2.0), machine: V(-1.2, 1.5, -2.2), donor: V(2.6 - 0.75 * 0.28, 1.32 - 0.75 * 0.28 + 0.12, -1.8 + 0.12), compare: V(W - 0.1, 2.25, -1.5) };
+  env.anchors = { patient: V(-2.4, 1.6, -2.0), machine: V(-1.33, 0.9, -2.08), donor: V(2.6 - 0.75 * 0.28, 1.32 - 0.75 * 0.28 + 0.12, -1.8 + 0.12), compare: V(W - 0.1, 2.25, -1.5) };
   env.vps = {
     c_room: vp([0.5, 1.6, 3.6], [0, 1.1, -1.8]),
     c_machine: vp([-0.6, 1.45, -0.8], [-1.3, 0.95, -2.3]),

@@ -54,6 +54,9 @@ export class World {
   get(id) {
     if (!this.envs[id]) {
       const env = BUILDERS[id]({ q: this.q, glow: this.glow, clip: this.clip, low: this.low, camera: this.camera });
+      // V1.1 LOD: on Low quality, per-pixel bump mapping is dropped everywhere (colour textures stay), which roughly
+      // doubles the frame rate of the textured tissue scenes under software rendering
+      if (this.low) env.group.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => { if (m.bumpMap) { m.bumpMap = null; m.needsUpdate = true; } }); });
       env.group.visible = false; this.scene.add(env.group);
       if (!env.hsRange && HS_RANGE[id]) env.hsRange = HS_RANGE[id];
       env.pickables = []; env.group.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.noPick) env.pickables.push(o); });

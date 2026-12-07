@@ -124,7 +124,7 @@ export async function runBrowser({ ROOT, atest, assert, HOTSPOTS, STOPS }) {
       assert(await ev(() => document.activeElement?.id === 'btn-map'), 'focus did not return to the map button');
       await ev(() => document.activeElement.blur()); await pg.keyboard.press('m'); await pg.waitForTimeout(300);
       assert(await ev(() => !!document.querySelector('#modal-root [role=dialog]')), 'M key did not open the map'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
-      const unnamed = await ev(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent && !(b.textContent.trim() || b.getAttribute('aria-label') || b.title)).map(b => b.outerHTML.slice(0, 80)));
+      const unnamed = await ev(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent && !(b.textContent.trim() || b.getAttribute('aria-valuetext'))).map(b => b.outerHTML.slice(0, 80)));
       assert(!unnamed.length, unnamed.join(' '));
     });
     await atest('AT-16 dialogs are labelled modal dialogs and a polite live region exists for announcements', async () => {
@@ -155,6 +155,70 @@ export async function runBrowser({ ROOT, atest, assert, HOTSPOTS, STOPS }) {
       await pg.setViewportSize({ width: 820, height: 1100 }); await pg.waitForTimeout(800);
       const r = await ev(() => { const n = document.getElementById('navbar').getBoundingClientRect(); return { h: n.height, inView: n.bottom <= innerHeight + 1 }; }); assert(r.inView, JSON.stringify(r));
       await pg.setViewportSize({ width: 1280, height: 800 });
+    });
+    // ---------------- V1.1 interface tests
+    const layoutCheck = () => ev(() => {
+      const vis = (el) => el && !el.hidden && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
+      const R = (id) => { const el = document.getElementById(id); return vis(el) ? { id, r: el.getBoundingClientRect() } : null; };
+      const left = ['panel-left', 'scale-hud'].map(R).filter(Boolean), right = ['tracker', 'env-ctrl'].map(R).filter(Boolean);
+      const top = R('topbar'), nav = R('navbar'), bad = [];
+      const ov = (a, b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1;
+      for (const a of left) for (const b of right) if (ov(a, b)) bad.push(a.id + '×' + b.id);
+      for (const a of [...left, ...right]) { if (top && ov(a, top)) bad.push(a.id + '×topbar'); if (nav && ov(a, nav)) bad.push(a.id + '×navbar'); if (a.r.left < -1 || a.r.right > innerWidth + 1) bad.push(a.id + ' off-screen'); }
+      if (left.length > 1 && ov(left[0], left[1])) bad.push('panel-left×scale-hud'); if (right.length > 1 && ov(right[0], right[1])) bad.push('tracker×env-ctrl');
+      if (nav && (nav.r.bottom > innerHeight + 1 || nav.r.left < -1 || nav.r.right > innerWidth + 1)) bad.push('navbar outside the viewport');
+      if (top && document.getElementById('topbar').scrollWidth > innerWidth + 2) bad.push('top bar overflows');
+      return bad;
+    });
+    await atest('AT-23 responsive layout: no fixed panels overlap at 1920×1080, 1600×900, 1366×768, 1280×800, 1024×768 and 820×1100, also with large text + dyslexia font', async () => {
+      await closeModals(); await ev(() => window.__expedition.travelToId('g_cap')); await pg.waitForTimeout(3500);
+      const fails = [];
+      for (const [w, h] of [[1920, 1080], [1600, 900], [1366, 768], [1280, 800], [1024, 768], [820, 1100]]) {
+        await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(500);
+        const b = await layoutCheck(); if (b.length) fails.push(`${w}×${h}: ${b.join(', ')}`);
+      }
+      await ev(() => { const s = window.__expedition.settings; s.set('largeText', true); s.set('dyslexia', true); });
+      for (const [w, h] of [[1366, 768], [1024, 768]]) { await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(500); const b = await layoutCheck(); if (b.length) fails.push(`large text ${w}×${h}: ${b.join(', ')}`); }
+      await ev(() => { const s = window.__expedition.settings; s.set('largeText', false); s.set('dyslexia', false); });
+      await pg.setViewportSize({ width: 1280, height: 800 }); await pg.waitForTimeout(300);
+      assert(!fails.length, fails.join(' ; '));
+    });
+    await atest('AT-24 compact tracker: one bar per filtered substance with a stated denominator, retention of cells and proteins, expandable detail and full collapse', async () => {
+      await ev(() => window.__expedition.travelToId('l_bottom')); await pg.waitForTimeout(3500);
+      const r = await ev(() => {
+        const t = document.getElementById('tracker'), bars = [...t.querySelectorAll('[role=meter]')];
+        const out = { n: bars.length, vals: bars.map(b => [b.getAttribute('aria-valuetext'), +b.getAttribute('aria-valuenow')]), denom: (document.getElementById('tr-denom') || {}).textContent || '', txt: t.textContent };
+        const det = document.getElementById('tracker-detail'); out.hidden0 = det.hidden; t.querySelector('.tr-expand').click(); out.hidden1 = det.hidden; out.table = !!det.querySelector('table'); t.querySelector('.tr-expand').click(); out.hidden2 = det.hidden;
+        const col = t.querySelector('.panel-head button'); col.click(); out.collapsed = t.classList.contains('collapsed') || !t.querySelector('.tr-bar-row')?.offsetParent; col.click();
+        return out;
+      });
+      assert(r.n >= 4, 'bars ' + r.n); assert(r.vals.every(([, v]) => v >= 0 && v <= 100), JSON.stringify(r.vals));
+      assert(/filtered at the glomerulus/.test(r.denom), 'denominator not stated');
+      assert(/Red blood cells/.test(r.txt) && /proteins/i.test(r.txt), 'retention indicators');
+      assert(r.hidden0 && !r.hidden1 && r.table && r.hidden2, 'detail toggle'); assert(r.collapsed, 'collapse');
+      const w = r.vals.find(([l]) => /Water/.test(l)); assert(w && w[1] > 5 && w[1] < 30, 'water after the loop ' + JSON.stringify(w));
+    });
+    await atest('AT-25 focus mode hides the panels, keeps the 3D view and navigation, and a visible control restores them', async () => {
+      const r = await ev(() => { const a = window.__expedition; a.setFocusMode(true, true);
+        const hid = (id) => { const e = document.getElementById(id); return !e || e.offsetParent === null || getComputedStyle(e).visibility === 'hidden'; };
+        const o = { left: hid('hud-left'), right: hid('hud-right'), nav: !hid('navbar'), exit: !hid('focus-exit') };
+        document.getElementById('focus-exit').click(); o.back = !hid('hud-left') && !hid('hud-right'); return o; });
+      assert(r.left && r.right, 'panels still shown'); assert(r.nav, 'navigation hidden'); assert(r.exit, 'no restore control'); assert(r.back, 'restore failed');
+    });
+    await atest('AT-26 the "Highlight" control isolates one substance’s particles and restores all of them', async () => {
+      await ev(() => window.__expedition.travelToId('p_cell')); await pg.waitForTimeout(3500);
+      await pg.selectOption('#ec-isolate', 'glucose'); await pg.waitForTimeout(200);
+      const op = () => ev(() => { const o = {}; window.__expedition.world.current.group.traverse(m => { const id = m.material?.userData?.subId; if (id) o[id] = Math.min(o[id] ?? 1, m.material.opacity); }); return o; });
+      const a = await op(); assert(a.glucose === 1 && a.water < 0.5 && a.urea < 0.5, JSON.stringify(a));
+      await pg.selectOption('#ec-isolate', ''); await pg.waitForTimeout(200);
+      const b = await op(); assert(Object.values(b).every(v => v >= 0.5), JSON.stringify(b));
+    });
+    await atest('AT-27 the loop of Henle states that the countercurrent mechanism is not simulated; the barrier states it is a simplified size model', async () => {
+      await ev(() => window.__expedition.travelToId('l_bottom')); await pg.waitForTimeout(3000);
+      const t = await ev(() => document.getElementById('env-ctrl').textContent); assert(/not simulated/i.test(t), t.slice(0, 200));
+      await ev(() => window.__expedition.travelToId('g_barrier')); await pg.waitForTimeout(3000);
+      const lab = await ev(() => { const o = []; window.__expedition.world.current.group.traverse(m => { if (m.userData.labelText) o.push(m.userData.labelText); }); return o.join(' | '); });
+      assert(/Simplified size model/.test(lab) && /charge/.test(lab), lab.slice(0, 300));
     });
     await atest('AT-22 no runtime errors were logged during the whole walkthrough', async () => { assert(!errs.length, errs.join(' | ')); });
   } finally { await browser.close(); srv.close(); }

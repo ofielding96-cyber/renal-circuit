@@ -173,3 +173,14 @@ The values above are standard textbook figures used across UK GCSE and A-level r
 * dialysis URR targets.
 
 They were not taken from one copyrighted source, and no diagram or text was copied. The AQA specification, accessed 6 December 2026 (see [CURRICULUM_MATRIX.md](CURRICULUM_MATRIX.md)), defines what is examinable.
+
+## 11. What the 1.1 visuals show, and what they do not
+
+* **Tracker bars.** Each bar is `amount still in the filtrate ÷ amount of that substance filtered at the glomerulus`, from `kidneyMinute()`. Each substance therefore has its own 100 %; the bars are not comparable to each other in absolute amount. The detail table still shows amounts and concentrations.
+* **Glomerulus.** Blood enters by the wider afferent arteriole, runs through a tuft of capillary loops and leaves by the narrower efferent arteriole; the narrower outflow is what keeps the pressure high. Filtrate collects in the capsular space and leaves through the urinary pole into the PCT. The scene's filtrate flow follows the same pressure–filtration relation as the model: none at 45 mmHg.
+* **Barrier.** The three layers are the fenestrated endothelium, the basement membrane and the podocyte slits. The scene is a **size** model, as GCSE requires. Real filtration also depends on charge and shape (Beyond GCSE), and the label says so.
+* **Proximal tubule.** Substances move from the lumen across the brush border, through the cell and into the capillary: filtrate → cell → blood.
+* **Loop of Henle.** The thin descending limb is permeable to water; the thick ascending limb pumps out ions and is impermeable to water. The optional colour overlay displays the known medullary gradient (about 300 to about 1200 units). **The countercurrent mechanism that builds it is not simulated**, which the legend and the controls note both state. At GCSE: “more water and ions are reabsorbed”.
+* **Collecting duct (HT).** ADH arrives from the blood and more water channels are inserted into the duct cells' membrane, so more water moves by osmosis into the blood and less urine is made. The percentage of channels shown follows `permeability(adh)` in the model.
+* **Dialyser.** Blood flows inside hollow, partially permeable fibres. Dialysis fluid flows outside them in the opposite direction, which keeps a concentration gradient along the whole fibre. Only small particles cross; nothing is pumped across the membrane.
+

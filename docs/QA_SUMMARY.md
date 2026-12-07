@@ -1,4 +1,4 @@
-# Final QA summary: Renal Expedition 1.0.0
+# Final QA summary: Renal Expedition 1.1.0
 
 * **Date:** 7 December 2026.
 * **Environment:** Linux container, Node 22, Playwright Chromium (headless, SwiftShader software WebGL).
@@ -12,18 +12,23 @@
 | 2. Content integrity | 15 | 0 | 15 |
 | 3. Curriculum compliance | 9 | 0 | 9 |
 | 4. Progress, badges, data tools | 7 | 0 | 7 |
+| 4b. V1.1 interface (tracker model, stylesheet audit) | 2 | 0 | 2 |
 | 5. Build and deliverables | 2 | 0 | 2 |
-| 6. Browser acceptance (AT-01 – AT-22) | 22 | 0 | 22 |
-| **Total** | **71** | **0** | **71** |
+| 6. Browser acceptance (AT-01 – AT-27) | 27 | 0 | 27 |
+| **Total** | **78** | **0** | **78** |
 
-Defects found by the tests or the screenshot review and fixed before this result:
+**1.1.0.** The 1.0.0 suite had 71 tests, all passing. 1.1.0 keeps all of them unchanged and adds 7 tests, plus a new required document (`docs/VISUAL_REFINEMENT.md`).
+
+* **Failures during 1.1 work.** After the environments were rebuilt, AT-05 and AT-06 failed twice in a row. The cause was a real defect: a stop-travel request made during a scene transition was dropped. It was fixed in `src/app.js`, and the next full run passed 78 / 78.
+* **Layout test sensitivity.** The AT-23 overlap check was confirmed to detect a deliberately broken layout.
+* **Visual quality.** It was judged by inspecting screenshots of all 31 stops and the interface states, not by the tests. Remaining issues are listed in [VISUAL_REFINEMENT.md](VISUAL_REFINEMENT.md) §6.
+
+Defects found in 1.0.0 by the tests or the screenshot review, and fixed before that release:
 * the tracker and controls overlapped;
 * a misleading urea animation frame;
 * an oversized data-lab chart;
 * matrix ids that did not exist;
 * seven missing syllable splits.
-
-The AT-05 pathway-switch failure was a timing issue in the test, not an app defect: the in-scene flight takes about 7 s under software rendering. The test now skips the flight.
 
 ## Content counts
 
@@ -56,7 +61,7 @@ All 18 compulsory requirements of 4.5.3.3 (R01–R18) and the “structure not r
 * Real tablets and phones.
 * Screen readers (NVDA, JAWS, VoiceOver).
 * Audible speech output.
-* Performance on low-end school hardware.
+* Performance on low-end school hardware or any real GPU. Frame rates in VISUAL_REFINEMENT.md §5 are software-WebGL figures only.
 * Classroom trials.
 * Review by AQA or an independent subject specialist.
 

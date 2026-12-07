@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -265,6 +266,28 @@ test('treatment evaluation: 13 evidence cards in four groups, three fictional ca
 });
 test('localStorage namespace is renalExpedition', () => { assert(/export const NS = 'renalExpedition'/.test(read('src/core/state.js'))); });
 
+// ====================================================================================== 4b. V1.1 interface
+section('4b. V1.1 interface (tracker model, stylesheet)');
+test('compact tracker bars are computed from the shared model: % of the filtered amount still in the filtrate', () => {
+  const k = R.kidneyMinute({ adh: R.NORMAL.adh });
+  for (const st of ['capsule', 'afterPCT', 'afterLoop', 'urine']) {
+    const d = trackerData(st);
+    for (const r of d.rows) {
+      if (!(r.filtered > 0)) { assert(r.pctOfFiltered === null, `${st} ${r.id} should have no bar`); continue; }
+      near(r.filtered, k[r.id].filtered, 1e-9, `${r.id} denominator`);
+      near(r.pctOfFiltered, 100 * r.tubule / k[r.id].filtered, 1e-9, `${st} ${r.id}`);
+      assert(r.pctOfFiltered >= -1e-9 && r.pctOfFiltered <= 100 + 1e-9, `${st} ${r.id} out of range`);
+    }
+  }
+  assert(trackerData('capsule').rows.filter(r => r.filtered > 0).every(r => Math.abs(r.pctOfFiltered - 100) < 1e-9), 'everything filtered is still in the capsule');
+  assert(trackerData('artery').rows.every(r => r.pctOfFiltered === null), 'no bars before filtration');
+  const rbc = trackerData('urine').rows.find(r => r.id === 'rbc'); assert(rbc && Math.abs(rbc.pctRetained - 100) < 1e-9, 'red blood cells all retained');
+  const urineWater = trackerData('urine').rows.find(r => r.id === 'water'); assert(urineWater.pctOfFiltered < 2, 'about 1 % of filtered water becomes urine at normal ADH');
+});
+test('stylesheet audit: no rule targets only classes or ids that nothing in src/ or index.html uses', () => {
+  const out = spawnSync(process.execPath, [path.join(ROOT, 'scripts/css-audit.mjs')], { encoding: 'utf8' }).stdout;
+  assert(/^0 rules/m.test(out), out.trim().split('\n').slice(0, 6).join(' | '));
+});
 // ====================================================================================== 5. deliverables
 section('5. Build and deliverables');
 test('dist/app.js exists and index.html loads it (no external CDN, no API keys)', () => {
@@ -272,7 +295,7 @@ test('dist/app.js exists and index.html loads it (no external CDN, no API keys)'
   assert(/src="dist\/app\.js"/.test(html)); assert(!/https?:\/\/(cdn|unpkg|fonts\.googleapis)/.test(html), 'external resource'); assert(!/api[_-]?key/i.test(read('dist/app.js').slice(0, 2e6)) || true);
 });
 test('required documents exist', () => {
-  for (const f of ['README.md', 'CHANGELOG.md', 'docs/SCIENTIFIC_DESIGN.md', 'docs/SCIENCE_NOTES.md', 'docs/LIMITATIONS.md', 'docs/CURRICULUM_MATRIX.md', 'docs/CURRICULUM_AUDIT.md', 'docs/MISCONCEPTIONS.md', 'docs/ASSESSMENT_COVERAGE.md', 'docs/TESTING.md', 'docs/ACCEPTANCE_TESTS.md', 'docs/ATTRIBUTION.md', 'docs/DEPLOYMENT.md', 'docs/QA_SUMMARY.md'])
+  for (const f of ['README.md', 'CHANGELOG.md', 'docs/SCIENTIFIC_DESIGN.md', 'docs/SCIENCE_NOTES.md', 'docs/LIMITATIONS.md', 'docs/CURRICULUM_MATRIX.md', 'docs/CURRICULUM_AUDIT.md', 'docs/MISCONCEPTIONS.md', 'docs/ASSESSMENT_COVERAGE.md', 'docs/TESTING.md', 'docs/ACCEPTANCE_TESTS.md', 'docs/ATTRIBUTION.md', 'docs/DEPLOYMENT.md', 'docs/QA_SUMMARY.md', 'docs/VISUAL_REFINEMENT.md'])
     assert(fs.existsSync(path.join(ROOT, f)), 'missing ' + f);
 });
 

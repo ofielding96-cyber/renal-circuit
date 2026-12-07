@@ -93,3 +93,48 @@ export function woodTexture(size = 256) {
   for (let i = 0; i < 300; i++) { ctx.fillStyle = `rgba(255,255,255,${0.02 + 0.02 * r()})`; ctx.fillRect(r() * size, r() * size, 6 + r() * 30, 1); }
   return finish(c);
 }
+
+/**
+ * Tileable sheet of cells (V1.1): a Worley/Voronoi pattern gives polygonal cells with darker boundaries and an optional
+ * nucleus in each cell. Returns { map, bump } – a colour texture and a matching height texture (cell bodies raised,
+ * boundaries sunk) – so tubule walls, capsule walls and tissue read as living epithelium rather than flat plastic.
+ * cells = cells across the tile; elong > 1 stretches cells along u (e.g. squamous / cuboidal look).
+ */
+const _sheetCache = new Map();
+export function cellSheetTexture({ base = '#d9b48c', edge = '#8a5a3c', nucleus = '#6b4a7a', cells = 8, size = 256, seed = 4, nuclei = true, elong = 1, jitter = 0.8, edgeW = 0.09, tone = 0.12 } = {}) {
+  const key = JSON.stringify(arguments[0] || {});
+  if (_sheetCache.has(key)) return _sheetCache.get(key);
+  const r = rng(seed), n = cells, pts = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push([(i + 0.5 + (r() - 0.5) * jitter) / n, (j + 0.5 + (r() - 0.5) * jitter) / n, r()]);
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const B = hex(base), E = hex(edge), N = hex(nucleus);
+  const c = canvas(size), cb = canvas(size), ctx = c.getContext('2d'), bx = cb.getContext('2d');
+  const img = ctx.createImageData(size, size), bimg = bx.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size; let d1 = 9, d2 = 9, best = null, bdx = 0, bdy = 0;
+    const cx = Math.floor(u * n), cy = Math.floor(v * n);
+    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const gx = (cx + ox + n) % n, gy = (cy + oy + n) % n, p = pts[gy * n + gx];
+      let dx = (p[0] + (cx + ox - gx) / n) - u; const dy = (p[1] + (cy + oy - gy) / n) - v;
+      dx /= elong; const d = Math.sqrt(dx * dx + dy * dy) * n;
+      if (d < d1) { d2 = d1; d1 = d; best = p; bdx = dx; bdy = dy; } else if (d < d2) d2 = d;
+    }
+    const e = Math.min(1, (d2 - d1) / (edgeW * 2)); // 0 at the boundary
+    const shade = 1 - tone + tone * 2 * best[2];
+    let col = B.map(k => k * shade);
+    const nd = Math.sqrt(bdx * bdx + bdy * bdy) * n;
+    let hgt = 0.35 + 0.55 * Math.min(1, d2 - d1 + 0.2);
+    if (nuclei && nd < 0.2) { const k = Math.min(1, (0.2 - nd) / 0.05); col = col.map((c0, i) => c0 * (1 - k * 0.8) + N[i] * k * 0.8); hgt += 0.12 * k; }
+    col = col.map((c0, i) => c0 * e + E[i] * (1 - e));
+    hgt *= 0.4 + 0.6 * e;
+    const o = (y * size + x) * 4;
+    img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    const hv = Math.max(0, Math.min(255, hgt * 255)); bimg.data[o] = bimg.data[o + 1] = bimg.data[o + 2] = hv; bimg.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0); bx.putImageData(bimg, 0, 0);
+  const res = { map: finish(c), bump: finish(cb, true, false) };
+  _sheetCache.set(key, res);
+  return res;
+}
+/** a texture's repeat as a new clone (so one generated canvas can be tiled differently on different meshes) */
+export function tiled(tex, ru, rv) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(ru, rv); return t; }

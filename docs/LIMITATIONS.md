@@ -64,4 +64,11 @@ Renal Expedition is a **teaching model**. Its numbers are rounded typical values
 * **Testing.**
   * Automated browser tests use headless Chromium only.
   * Firefox, Safari, iPad and screen-reader behaviour (NVDA, VoiceOver) were **not** tested in this build. See [TESTING.md](TESTING.md).
+* **Visual models (1.1).**
+  * The 3D scenes are representative, not to scale. The nephron and loop proportions are compressed, the glomerulus has far fewer capillary loops than a real one, and the dialyser shows a short section with far fewer fibres.
+  * The filtration barrier is a **simplified size model**; real filtration also depends on charge and shape.
+  * The loop's gradient overlay displays a known result; the **countercurrent mechanism is not simulated**.
+  * Particle movement is illustrative; only the numbers in the panels come from the model.
+* **Performance (1.1).** Under software rendering, the hairpin stop, the nephron overview and the duct close-up run more slowly than in 1.0 on High quality. Low quality recovers most of the difference. No real device was measured.
+* **Remaining visual issues (1.1).** These are listed in [VISUAL_REFINEMENT.md](VISUAL_REFINEMENT.md) §6, for example some long 3D labels are partly clipped by side panels at 1280 × 800.
 * **Reference images.** The supplied reference images were treated as copyrighted and were not embedded or traced. All 3D models and diagrams are original procedural geometry.

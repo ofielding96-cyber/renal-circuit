@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { setParticleFocus, getParticleFocus, particleIds } from '../world/renalkit.js';
 import { kidneyMinute, permeability, filtrateVolume, DIALYSIS_FLUIDS, NORMAL } from '../sim/renal.js';
 
 /**
@@ -21,7 +22,21 @@ export class EnvControls {
     el.append(h('div', { class: 'panel-head' }, h('h3', {}, 'Controls'), tg), body);
     el.classList.toggle('collapsed', this.collapsed);
     B.call(this, env, body, stopId);
-    this.pathSwitch(body, stopId);
+    // progressive disclosure: explanatory notes go into a "Why?" section so the controls panel stays short
+    const notes = [...body.querySelectorAll(':scope > p.muted')];
+    if (notes.length) body.append(h('details', { class: 'ec-why' }, h('summary', {}, 'About this model'), ...notes));
+    // V1.1: isolate one substance's particles (the others fade). Offered wherever the scene has particles.
+    const ids = env.group ? particleIds(env.group) : [];
+    const NAMES = { water: 'Water', glucose: 'Glucose', urea: 'Urea', ions: 'Ions', protein: 'Proteins', rbc: 'Red blood cells', adh: 'ADH' };
+    const list = Object.keys(NAMES).filter(k => ids.includes(k));
+    if (list.length > 1) {
+      if (getParticleFocus() && !list.includes(getParticleFocus())) setParticleFocus(null);
+      const sel = h('select', { id: 'ec-isolate', 'aria-label': 'Highlight one substance’s particles' }, h('option', { value: '' }, 'All particles'), ...list.map(k => h('option', { value: k }, NAMES[k] + ' only')));
+      sel.value = getParticleFocus() || '';
+      sel.addEventListener('change', () => setParticleFocus(sel.value || null));
+      body.prepend(h('label', { class: 'ec-row ec-iso small' }, h('span', { class: 'ec-lbl' }, 'Highlight'), sel));
+    }
+    // V1.1: the blood ⇄ filtrate switch is in the navigation bar and the checkpoint panel; it is no longer repeated here
     el.hidden = !body.childNodes.length;
   }
   update() { if (this.live) this.live(); }
@@ -40,14 +55,6 @@ export class EnvControls {
   }
   status() { return h('p', { class: 'small ec-stats', role: 'status', 'aria-live': 'polite' }); }
   tool(label, name) { return h('button', { class: 'btn small', onclick: () => this.app.openTool(name) }, label); }
-
-  /** blood ⇄ filtrate pathway switch, shown wherever the stop has a twin on the other pathway */
-  pathSwitch(body, stopId) {
-    const st = this.app.currentStopDef(); if (!st || !st.twin) return;
-    const other = st.path === 'blood' ? 'filtrate' : 'blood';
-    body.append(h('div', { class: 'ec-path' }, h('span', { class: 'small' }, `Following the ${st.path === 'blood' ? 'BLOOD' : 'FILTRATE'} pathway.`),
-      h('button', { class: 'btn small primary', onclick: () => this.app.switchPathway() }, `⇄ Switch to the ${other} pathway`)));
-  }
 
   // ---------------- environments
   body(env, body, stopId) {
@@ -87,7 +94,7 @@ export class EnvControls {
   }
   loop(env, body) {
     body.append(this.check('Show the salt gradient in the medulla (Beyond GCSE)', env.params.gradient, (v) => env.set('gradient', v)),
-      h('p', { class: 'small muted' }, 'GCSE: more water and ions are reabsorbed as the filtrate flows along the tubules. HOW the loop of Henle does this is enrichment (Beyond GCSE).'));
+      h('p', { class: 'small muted' }, 'GCSE: more water and ions are reabsorbed as the filtrate flows along the tubules. HOW the loop of Henle does this is enrichment (Beyond GCSE). The colour overlay only displays the known result; the countercurrent mechanism that builds it is not simulated in this model.'));
   }
   duct(env, body) {
     const st = this.status();

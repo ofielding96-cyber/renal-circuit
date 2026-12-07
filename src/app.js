@@ -164,7 +164,9 @@ export class App {
 
   // ---------- travel ----------
   travelTo(i) {
-    if (this.transitioning) return;
+    // V1.1: a request made during a scene transition is remembered (the latest wins) and carried out when it ends,
+    // instead of being silently dropped
+    if (this.transitioning) { this.pendingTravel = i; return; }
     this.closeCard();
     if (this.nav.mode === 'guided' && STOPS[i].env === this.world.current?.id && !this.nav.flight) this.nav.goToStop(i, 'auto');
     else this.nav.goToStop(i, 'fade');
@@ -204,7 +206,7 @@ export class App {
     const half = reduced ? 260 : 650;
     setTimeout(() => {
       try { done(); } catch (e) { console.error(e); }
-      setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; this.transitioning = false; }, reduced ? 200 : 450); }, reduced ? 60 : 250);
+      setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; this.transitioning = false; const p = this.pendingTravel; this.pendingTravel = null; if (p != null && STOPS[p] && STOPS[p].id !== this.currentStopDef().id) this.travelTo(p); }, reduced ? 200 : 450); }, reduced ? 60 : 250);
     }, half);
   }
 
@@ -259,7 +261,23 @@ export class App {
     $('btn-help').addEventListener('click', () => this.openHelp());
     $('btn-full').addEventListener('click', () => this.toggleFullscreen());
     $('btn-audio').addEventListener('click', () => this.toggleAudio());
+    $('btn-focus').addEventListener('click', () => this.setFocusMode(!this.focusMode));
+    $('focus-exit').addEventListener('click', () => this.setFocusMode(false));
     this.setAudioIcon(false);
+    // the side columns stop above the navigation bar, whatever height it wraps to
+    const nav = $('navbar'), setNavH = () => document.documentElement.style.setProperty('--nav-h', Math.ceil(nav.getBoundingClientRect().height) + 'px');
+    if (window.ResizeObserver) new ResizeObserver(setNavH).observe(nav); setNavH();
+    if (this.settings.get('focusMode')) this.setFocusMode(true, true);
+  }
+  /** Focus mode: hide both side columns (checkpoint panel, scale, tracker, controls). The top bar, the navigation bar and
+   *  the hotspot markers stay; a "Show panels" button and the V key restore them. */
+  setFocusMode(on, silent) {
+    this.focusMode = !!on;
+    document.body.classList.toggle('focus-mode', this.focusMode);
+    const b = document.getElementById('btn-focus'), x = document.getElementById('focus-exit');
+    b.setAttribute('aria-pressed', String(this.focusMode)); x.hidden = !this.focusMode;
+    this.settings.set('focusMode', this.focusMode);
+    if (!silent) toast(this.focusMode ? 'Focus mode: side panels hidden. Press V or “Show panels” to bring them back.' : 'Side panels shown.', 'info', 2500);
   }
   toggleAudio() {
     const on = !this.audio.enabled;
@@ -296,6 +314,7 @@ export class App {
       else if (e.code === 'KeyM' && !e.repeat) this.openMap();
       else if (e.code === 'KeyQ' && !e.repeat) this.goOverview();
       else if (e.code === 'KeyX' && !e.repeat) this.switchPathway();
+      else if (e.code === 'KeyV' && !e.repeat) this.setFocusMode(!this.focusMode);
       else if (e.code === 'KeyG' && !e.repeat) this.setMode(this.nav.mode === 'guided' ? 'free' : 'guided');
       else if (this.nav.mode === 'guided' && e.code === 'KeyN') this.next();
       else if (this.nav.mode === 'guided' && e.code === 'KeyP') this.prev();
@@ -349,10 +368,10 @@ export class App {
       const ms = this.modeStops(), nj = this.nextInMode(i), nextSt = nj !== null ? STOPS[nj] : null, pos = ms.indexOf(i);
       bar.append(
         h('button', { class: 'btn', onclick: () => this.prev(), disabled: this.prevInMode(i) === null || this.flying, title: 'Previous stop (P)' }, t('nav.prev')),
-        h('div', { class: 'nav-stop' }, this.flying
-          ? [h('strong', {}, `Travelling to ${this.flightTarget?.name || ''}…`), h('span', {}, '')]
-          : [h('strong', {}, pos >= 0 ? `Stop ${pos + 1} of ${ms.length}: ${st.name}` : `${st.name} (extra stop)`), h('span', {}, `${this.expedition().name} · drag or use the arrow keys to look around`)]),
-        h('button', { class: 'btn primary', onclick: () => this.next(), title: this.flying ? 'Skip the journey' : 'Next stop (N)' }, this.flying ? t('nav.skip') : (nextSt ? `Next: ${nextSt.name} ▶` : 'Finish ▶')));
+        h('div', { class: 'nav-stop', title: `${this.expedition().name} · drag or use the arrow keys to look around` }, this.flying
+          ? [h('strong', {}, `Travelling to ${this.flightTarget?.name || ''}…`)]
+          : [h('strong', {}, st.name), h('span', {}, pos >= 0 ? `Stop ${pos + 1} of ${ms.length} · ${this.expedition().name}` : 'Extra stop')]),
+        h('button', { class: 'btn primary', onclick: () => this.next(), title: this.flying ? 'Skip the journey' : nextSt ? `Next stop: ${nextSt.name} (N)` : 'Finish (N)', 'aria-label': this.flying ? 'Skip the journey' : nextSt ? `Next stop: ${nextSt.name}` : 'Finish' }, this.flying ? t('nav.skip') : (nextSt ? 'Next ▶' : 'Finish ▶')));
     } else {
       const ctr = h('div', { class: 'free-ctrls' });
       if (this.settings.get('mouseLock')) ctr.append(h('button', { class: 'btn primary', onclick: () => this.nav.requestLock() }, this.nav.locked ? 'Mouse locked (Esc to release)' : 'Lock mouse to look'));
@@ -363,7 +382,7 @@ export class App {
         h('span', { class: 'keyhint' }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' / arrows move', this.world.current?.walk ? '' : [' · ', h('kbd', {}, 'R'), h('kbd', {}, 'F'), ' up/down'], ' · ', h('kbd', {}, 'E'), ' examine'));
       bar.append(ctr);
     }
-    if (st.twin) bar.append(h('button', { class: 'btn', onclick: () => this.switchPathway(), title: 'Switch between the blood and filtrate pathways (X)' }, `⇄ ${st.path === 'blood' ? 'Filtrate' : 'Blood'} pathway`));
+    if (st.twin) bar.append(h('button', { class: 'btn', onclick: () => this.switchPathway(), title: 'Switch between the blood and filtrate pathways (X)', 'aria-label': `Switch to the ${st.path === 'blood' ? 'filtrate' : 'blood'} pathway` }, `⇄ ${st.path === 'blood' ? 'Filtrate' : 'Blood'}`));
     bar.append(h('button', { class: 'btn', onclick: () => this.openMap(), title: 'Route map (M)' }, '☰ ' + t('nav.map')));
   }
 
@@ -515,9 +534,11 @@ export class App {
         row('Hotspots', 'Select a glowing marker (Tab also reaches them). With the mouse locked, aim at one and press E.'),
         row('Identify structures', 'Click a particle or structure in the 3D view to name it (field tasks use this). Every field task also has a keyboard list.'),
         row('Blood ⇄ filtrate', 'Where the two pathways run side by side, “Switch pathway” (X) jumps to the same place on the other one.'),
-        row('Substance tracker', 'Bottom left. Follows one minute of blood flow from the renal artery to urine. Switch between amount and concentration.'),
-        row('Scale', 'The Scale steps (top right) move between body, organ, tissue, cell and molecular levels. A scale bar appears only where the view is calibrated.'),
-        row('Other keys', 'G switch mode · M route map · Q whole body · X switch pathway · J journal · H help · B pause or resume the biology · Esc close a panel.'))),
+        row('Substance tracker', 'Top right. Follows one minute of blood flow from the renal artery to urine. Each bar shows how much of what was filtered is still in the filtrate. “Details” opens the amounts, the concentration view and the conservation check.'),
+        row('Scale', 'The Scale steps (bottom left) move between body, organ, tissue, cell and molecular levels. ▸ opens what is enlarged and a scale bar where the view is calibrated.'),
+        row('Highlight', 'In the Controls panel, choose one substance to follow; the other particles fade.'),
+        row('Focus mode', 'The ◧ button (or V) hides the side panels for a clear view; “Show panels” brings them back.'),
+        row('Other keys', 'G switch mode · M route map · Q whole body · X switch pathway · V focus mode · J journal · H help · B pause or resume the biology · Esc close a panel.'))),
       h('h3', {}, 'Reading what you see'),
       h('ul', {},
         h('li', {}, '3D models are ILLUSTRATIVE models based on scientific evidence. Where a view is calibrated, a scale bar shows real size; otherwise the scale panel says what is enlarged.'),
@@ -631,25 +652,6 @@ export class App {
   }
 
   // ---------- frame ----------
-  fitLayout(time) {
-    if (time - (this._fitT ?? -1) < 0.3) return; this._fitT = time;
-    const $ = (id) => document.getElementById(id), vis = (el) => el && !el.hidden && el.offsetParent !== null;
-    const panel = $('panel-left'), nav = $('navbar');
-    const pOn = vis(panel), pr = pOn ? panel.getBoundingClientRect() : null;
-    let lim = Infinity;
-    // keep the checkpoint panel clear of the tracker, the scale HUD and (on narrow screens) the navbar below it
-    for (const el of [nav, $('scale-hud'), $('tracker')]) { if (!pOn || !vis(el)) continue; const r = el.getBoundingClientRect(); if (r.left < pr.right + 8 && r.right > pr.left - 8 && r.top > pr.top) lim = Math.min(lim, r.top - 10 - pr.top); }
-    const ph = lim < Infinity ? Math.max(140, Math.floor(lim)) + 'px' : '';
-    if (panel.style.getPropertyValue('--panel-max') !== ph) { if (ph) panel.style.setProperty('--panel-max', ph); else panel.style.removeProperty('--panel-max'); }
-    // right column: the substance tracker sits above the controls panel and shrinks (scrolls) so they never overlap
-    const tr = $('tracker'), ec = $('env-ctrl');
-    if (vis(tr)) {
-      const tt = tr.getBoundingClientRect().top;
-      const th = vis(ec) ? Math.max(120, Math.floor(ec.getBoundingClientRect().top - 10 - tt)) + 'px' : '';
-      if (tr.style.maxHeight !== th) tr.style.maxHeight = th;
-    }
-  }
-
   frame(dt, time) {
     this.nav.update(dt);
     const bs = Number(this.settings.get('bioSpeed')) || 1;
@@ -664,7 +666,6 @@ export class App {
     const msg = (this.nav.locked && target) ? `Press E to examine: ${target.def.title}` : '';
     if (msg) { if (prompt.hidden || prompt.textContent !== msg) { prompt.hidden = false; prompt.textContent = msg; } }
     else if (!prompt.hidden) prompt.hidden = true;
-    this.fitLayout(time);
     const env = this.world.current;
     if (env && (env.id !== this.lastEnv || this.currentStop !== this.lastStopShown)) {
       this.lastEnv = env.id; this.lastStopShown = this.currentStop;

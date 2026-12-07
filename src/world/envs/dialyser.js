@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { makeEnv, vp, addLights } from '../envkit.js';
-import { bioMat, membraneMat } from '../materials.js';
+import { bioMat } from '../materials.js';
 import { V, rng } from '../parts.js';
-import { curve, tubeMesh, flowAlong, subGeo, subMat, PICK, labelSprite } from '../renalkit.js';
+import { curve, tubeMesh, flowAlong, subGeo, subMat, PICK, labelSprite, arrow } from '../renalkit.js';
 import { DIALYSIS_FLUIDS, PATIENT_START } from '../../sim/renal.js';
 
 // Inside a hollow-fibre dialyser. Stop dy_fibres: tissue-like scale, fibres ≈ 0.2 mm wide (1 unit ≈ 20 µm; illustrative).
@@ -15,28 +15,56 @@ const MX = 30, MY = 40, MZ = 18, MCY = -200;
 
 export function buildDialyser(ctx) {
   const { q, low } = ctx, rand = rng(13);
-  const env = makeEnv('dialyser', { unitUm: 20, radius: 300, fog: { color: 0x0f1a26, density: 0.012 } });
+  const env = makeEnv('dialyser', { unitUm: 20, radius: 300, fog: { color: 0x16222e, density: 0.0022 } });
   const G = env.group;
   addLights(G, { sky: 0xeef6ff, ground: 0x203040, hemi: 1.35, key: 1.3 });
 
-  // ---------------- fibre bundle
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 200, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.12, side: THREE.BackSide, depthWrite: false }));
-  shell.rotation.z = Math.PI / 2; shell.userData.pick = 'dialyser casing'; G.add(shell);
-  const NF = low ? 40 : 90, fibres = [], fibreMat = membraneMat(0xf2f2ea, 0.5, 0.45, { key: 'fibre' });
-  for (let i = 0; i < NF; i++) {
-    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 36, y = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(y) < 7 && Math.abs(z) < 7 && i > 0) continue; // keep the central fibre's surroundings clear for the camera
-    const c = i === 0 ? curve([[-100, 0, 0], [100, 0, 0]]) : curve([[-100, y, z], [0, y + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2], [100, y, z]]);
-    const t = tubeMesh(c, 5, fibreMat, 8, low ? 10 : 16); t.userData.pick = 'hollow fibre (partially permeable membrane)'; G.add(t); fibres.push(c);
-  }
-  // blood inside fibres (flowing +x), dialysis fluid between fibres (flowing −x)
-  const bF = fibres.slice(0, low ? 6 : 14).map(c => flowAlong(c, { types: [{ id: 'rbc', n: low ? 4 : 7, size: 3.4 }, { id: 'urea', n: low ? 6 : 12, size: 0.9 }], radius: 2.4, speed: 0.04, rand }));
-  const dC = [curve([[100, 0, 9], [-100, 0, 9]]), curve([[100, 10, -3], [-100, 10, -3]]), curve([[100, -10, 3], [-100, -10, 3]]), curve([[100, 4, -12], [-100, 4, -12]])];
-  const dF = dC.map(c => flowAlong(c, { types: [{ id: 'water', n: low ? 8 : 18, size: 0.9 }, { id: 'glucose', n: low ? 2 : 5, size: 1 }, { id: 'ions', n: low ? 3 : 7, size: 0.9 }], radius: 2.5, speed: 0.06, rand }));
-  [...bF, ...dF].forEach(f => G.add(f.group));
-  const lb = (t, p, s = 3) => { const l = labelSprite(t, { scale: s }); l.position.copy(p); G.add(l); return l; };
-  lb('Blood flows INSIDE each fibre →', V(-30, 8, 6)); lb('← Dialysis fluid flows AROUND the fibres (opposite direction)', V(-25, -12, 12));
-
+  // ---------------- a short section of the dialyser cartridge, cut open (fibres calibrated; casing and fibre number simplified)
+  const LEN = 160, RCAS = 40, RF = 5;
+  const cut = new THREE.Plane(V(0, 0, -1), 3), clip = [cut]; // removes the front (z > 3) so the inside shows
+  const casMat = bioMat({ color: 0xcfe2ee, roughness: 0.35, opacity: 0.55, side: THREE.DoubleSide, clip, rimStrength: 0.3, rim: 0xffffff, mottle: 0.02 });
+  const cas = new THREE.Mesh(new THREE.CylinderGeometry(RCAS, RCAS, LEN, 64, 1, true), casMat); cas.rotation.z = Math.PI / 2; cas.userData.pick = 'dialyser casing'; G.add(cas);
+  const casIn = new THREE.Mesh(new THREE.CylinderGeometry(RCAS - 2.5, RCAS - 2.5, LEN, 64, 1, true), bioMat({ color: 0x9fb6c6, roughness: 0.5, side: THREE.BackSide, clip, mottle: 0.05 })); casIn.rotation.z = Math.PI / 2; casIn.userData.pick = 'dialyser casing'; G.add(casIn);
+  // blood headers at both ends: the blood compartment that feeds every fibre (red), with the blood tubing
+  const headMat = bioMat({ color: 0xb8323c, roughness: 0.5, side: THREE.DoubleSide, clip, mottle: 0.1 });
+  [-1, 1].forEach(sg => {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(RCAS, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), bioMat({ color: 0xd8e6ee, roughness: 0.35, opacity: 0.6, side: THREE.DoubleSide, clip, mottle: 0.02 }));
+    cap.scale.set(1, 0.35, 1); cap.rotation.z = -sg * Math.PI / 2; cap.position.x = sg * LEN / 2; cap.userData.pick = 'blood header (end cap)'; G.add(cap);
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(RCAS - 3, RCAS - 3, 3, 40), headMat); pool.rotation.z = Math.PI / 2; pool.position.x = sg * (LEN / 2 + 2); pool.userData.pick = 'blood header (end cap)'; G.add(pool);
+  });
+  const tubeR = bioMat({ color: 0xc8303a, roughness: 0.35, mottle: 0.05 }), tubeY = bioMat({ color: 0xf0d070, roughness: 0.35, mottle: 0.05, opacity: 0.9 });
+  const bInC = curve([[-LEN / 2 - 36, -34, 0], [-LEN / 2 - 22, -12, 0], [-LEN / 2 - 12, 0, 0]]), bOutC = curve([[LEN / 2 + 12, 0, 0], [LEN / 2 + 22, 12, 0], [LEN / 2 + 36, 34, 0]]);
+  const bIn = tubeMesh(bInC, 3.5, tubeR, 20, 12), bOut = tubeMesh(bOutC, 3.5, tubeR, 20, 12); bIn.userData.pick = bOut.userData.pick = 'blood tubing (to and from the patient)'; G.add(bIn, bOut);
+  // dialysis fluid ports on the side of the casing: fresh fluid in near the blood outlet, used fluid out near the inlet
+  const fInC = curve([[LEN / 2 - 18, RCAS + 30, -6], [LEN / 2 - 18, RCAS + 8, -6], [LEN / 2 - 18, RCAS - 1, -6]]), fOutC = curve([[-LEN / 2 + 18, RCAS - 1, -6], [-LEN / 2 + 18, RCAS + 8, -6], [-LEN / 2 + 18, RCAS + 30, -6]]);
+  const fIn = tubeMesh(fInC, 3, tubeY, 12, 12), fOut = tubeMesh(fOutC, 3, tubeY, 12, 12); fIn.userData.pick = fOut.userData.pick = 'dialysis fluid tubing'; G.add(fIn, fOut);
+  // the fibre bundle: hexagonally packed hollow fibres (open tubes: blood inside, fluid in the spaces between)
+  const fibreMat = bioMat({ color: 0xf4f0e2, roughness: 0.55, side: THREE.DoubleSide, clip, rimStrength: 0.3, mottle: 0.08 });
+  const fpos = [];
+  for (let row = -6; row <= 6; row++) for (let col = -6; col <= 6; col++) { const y = row * 11 * 0.866, z = (col + (row % 2 ? 0.5 : 0)) * 11; if (Math.hypot(y, z) < RCAS - RF - 3.5) fpos.push([y, z]); }
+  const fib = new THREE.InstancedMesh(new THREE.CylinderGeometry(RF, RF, LEN, low ? 12 : 20, 1, true), fibreMat, fpos.length);
+  const Mf = new THREE.Matrix4(), Qf = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
+  fpos.forEach(([y, z], i) => { Mf.compose(V(0, y, z), Qf, V(1, 1, 1)); fib.setMatrixAt(i, Mf); });
+  fib.userData.pick = 'hollow fibre (partially permeable membrane)'; G.add(fib);
+  // the inside of each fibre is lined red where it is cut open, so the fibres read as hollow tubes full of blood
+  const fibIn = new THREE.InstancedMesh(new THREE.CylinderGeometry(RF - 0.7, RF - 0.7, LEN, low ? 12 : 20, 1, true), bioMat({ color: 0xa8303a, roughness: 0.6, side: THREE.BackSide, clip, mottle: 0.1 }), fpos.length);
+  fpos.forEach(([y, z], i) => { Mf.compose(V(0, y, z), Qf, V(1, 1, 1)); fibIn.setMatrixAt(i, Mf); });
+  fibIn.userData.pick = 'blood inside a hollow fibre'; G.add(fibIn);
+  // dialysis fluid fills the casing round the fibres: a pale blue-yellow back wall shows that compartment
+  const fluidBack = new THREE.Mesh(new THREE.PlaneGeometry(LEN, RCAS * 2 - 6), bioMat({ color: 0x8fb0b8, roughness: 0.8, clip, mottle: 0.1 })); fluidBack.position.z = -RCAS + 6; fluidBack.userData.pick = 'dialysis fluid (round the fibres)'; G.add(fluidBack);
+  // blood inside the fibres that are cut open (centre near the cut plane) flows +x; fluid between the fibres flows −x
+  const openF = fpos.filter(([, z]) => Math.abs(z - 0) < 6).slice(0, low ? 4 : 7);
+  const bF = openF.map(([y, z]) => flowAlong(curve([[-LEN / 2, y, z], [LEN / 2, y, z]]), { types: [{ id: 'rbc', n: low ? 3 : 6, size: 3.2, radius: 0.3 }, { id: 'urea', n: low ? 3 : 6, size: 1.0 }, { id: 'glucose', n: 2, size: 1.0 }], radius: 2.4, speed: 0.04, rand }));
+  const gapY = []; for (let row = -5; row <= 5; row++) gapY.push((row + 0.5) * 11 * 0.866);
+  const dF = gapY.filter((_, i) => i % 2 === 0).map(y => flowAlong(curve([[LEN / 2 - 10, y, 1.5], [-LEN / 2 + 10, y, 1.5]]), { types: [{ id: 'water', n: low ? 3 : 7, size: 0.9 }, { id: 'glucose', n: low ? 1 : 2, size: 1.0 }, { id: 'ions', n: low ? 2 : 3, size: 0.9 }, { id: 'urea', n: 1, size: 1.0 }], radius: 1.2, speed: 0.05, rand }));
+  const bTub = [flowAlong(bInC, { types: [{ id: 'rbc', n: 5, size: 2.4, radius: 0.2 }], radius: 0.5, speed: 0.1, rand }), flowAlong(bOutC, { types: [{ id: 'rbc', n: 5, size: 2.4, radius: 0.2 }], radius: 0.5, speed: 0.1, rand })];
+  [...bF, ...dF, ...bTub].forEach(f => G.add(f.group));
+  // flow arrows: blood (red) one way, dialysis fluid (yellow) the other way
+  const flows = new THREE.Group(); G.add(flows);
+  flows.add(arrow(V(-40, RCAS + 14, 0), V(40, RCAS + 14, 0), 0xe04848, 1.4), arrow(V(40, -RCAS - 14, 0), V(-40, -RCAS - 14, 0), 0xe8c040, 1.4));
+  const fl = (t, p, bg) => { const l = labelSprite(t, { bg }); l.position.copy(p); flows.add(l); };
+  fl('Blood flows inside the fibres →', V(0, RCAS + 24, 0), 'rgba(120,20,30,0.85)'); fl('← Dialysis fluid flows round the fibres, the opposite way', V(0, -RCAS - 24, 0), 'rgba(110,80,10,0.88)');
+  fl('Blood in', V(-LEN / 2 - 30, -44, 0)); fl('Cleaned blood out', V(LEN / 2 + 30, 44, 0)); fl('Fresh fluid in', V(LEN / 2 - 18, RCAS + 38, -6)); fl('Used fluid out', V(-LEN / 2 + 18, RCAS + 38, -6));
   // ---------------- membrane model (molecular)
   const M0 = new THREE.Group(); M0.position.y = MCY; G.add(M0);
   const memG = new THREE.BoxGeometry(2, MY * 2, MZ * 2);
@@ -44,9 +72,9 @@ export function buildDialyser(ctx) {
   const pores = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x406080, side: THREE.DoubleSide }), 60); const Mx = new THREE.Matrix4(), Qx = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
   for (let i = 0; i < 60; i++) { Mx.compose(V(0, (i % 10 - 4.5) * 8, (Math.floor(i / 10) - 2.5) * 6), Qx, V(1, 1, 1)); pores.setMatrixAt(i, Mx); }
   pores.userData.pick = 'pore in the membrane'; M0.add(pores);
-  const ml = (t, p, s = 3) => { const l = labelSprite(t, { scale: s }); l.position.copy(p); M0.add(l); return l; };
-  ml('BLOOD ↑', V(-16, MY + 5, 0), 4); ml('DIALYSIS FLUID ↓', V(16, MY + 5, 0), 4); ml('Partially permeable membrane', V(0, -MY - 5, 0), 3);
-  const counter = ml('Urea: blood 0 · fluid 0', V(0, MY + 12, 0), 3.4);
+  const ml = (t, p, o = {}) => { const l = labelSprite(t, o); l.position.copy(p); M0.add(l); return l; };
+  ml('Blood ↑', V(-16, MY + 5, 0), { bg: 'rgba(120,20,30,0.85)' }); ml('Dialysis fluid ↓', V(16, MY + 5, 0), { bg: 'rgba(110,80,10,0.88)' }); ml('Partially permeable membrane', V(0, -MY - 5, 0));
+  const counter = ml('Urea: blood 0 · fluid 0', V(0, MY + 12, 0));
   // particles. Concentrations (g/dm³) are turned into particle numbers with one scale per substance so numbers stay readable.
   const PER = { urea: 14, glucose: 10, ions: 4 }, CAP = low ? 0.5 : 1;
   const TYPES = { urea: [0.9, true], glucose: [1.1, true], ions: [0.8, true], water: [0.7, true], protein: [2.2, false], rbc: [6, false] };
@@ -69,12 +97,12 @@ export function buildDialyser(ctx) {
   env.reset = reset;
   env.onSet.fluid = () => reset();
   env.onSet.refresh = () => {};
-  env.onEnterVp = (id) => { const mm = id === 'dy_membrane'; M0.visible = mm; env.unitUm = mm ? 0.001 : 20; };
+  env.onEnterVp = (id) => { const mm = id === 'dy_membrane'; M0.visible = mm; env.unitUm = mm ? 0.001 : 20; flows.visible = !mm; };
   env.counts = () => { const c = { blood: { urea: 0, glucose: 0, ions: 0 }, fluid: { urea: 0, glucose: 0, ions: 0 } }; P.forEach(x => { if (c.blood[x.id] != null) c[x.side < 0 ? 'blood' : 'fluid'][x.id]++; }); return c; };
   const MM = new THREE.Matrix4(), QQ = new THREE.Quaternion(), S1 = V(1, 1, 1);
   let tc = 0;
   env.updaters.push((dt, t) => {
-    bF.forEach(f => f.update(dt)); dF.forEach(f => f.update(dt));
+    bF.forEach(f => f.update(dt)); dF.forEach(f => f.update(dt)); bTub.forEach(f => f.update(dt));
     if (!M0.visible) return;
     dt = Math.min(dt, 0.05);
     const decay = Math.exp(-dt / 0.6);
@@ -107,11 +135,11 @@ export function buildDialyser(ctx) {
     const idx = {}; Object.keys(meshes).forEach(k => { idx[k] = 0; });
     for (const x of P) { const m = meshes[x.id]; if (idx[x.id] >= m.instanceMatrix.count) continue; QQ.setFromEuler(new THREE.Euler(t + x.p.x, t, 0)); MM.compose(x.p, QQ, S1); m.setMatrixAt(idx[x.id]++, MM); }
     Object.entries(meshes).forEach(([k, m]) => { m.count = idx[k]; m.instanceMatrix.needsUpdate = true; });
-    tc += dt; if (tc > 0.5) { tc = 0; const c = env.counts(); const ns = labelSprite(`Urea particles – blood: ${c.blood.urea} · fluid: ${c.fluid.urea}`, { scale: 3.4 }); counter.material.map.dispose(); counter.material = ns.material; counter.scale.copy(ns.scale); }
+    tc += dt; if (tc > 0.5) { tc = 0; const c = env.counts(); const ns = labelSprite(`Urea particles – blood: ${c.blood.urea} · fluid: ${c.fluid.urea}`); counter.material.map.dispose(); counter.material = ns.material; counter.scale.copy(ns.scale); }
   });
-  env.anchors = { fibre: V(-20, 6.5, 2), urea: V(-8, MCY + 18, 6), glucose: V(8, MCY + 6, 8), water: V(6, MCY - 20, 8) };
+  env.anchors = { fibre: V(-20, openF[0][0] + RF, openF[0][1] - 1), urea: V(-8, MCY + 18, 6), glucose: V(8, MCY + 6, 8), water: V(6, MCY - 20, 8) };
   env.vps = {
-    dy_fibres: vp([-80, 1, 0], [20, -1, 0]),
+    dy_fibres: vp([-14, 26, 196], [0, 2, 0]),
     dy_membrane: vp([0, MCY + 4, 95], [0, MCY, 0])
   };
   env.hsRange = 150;
