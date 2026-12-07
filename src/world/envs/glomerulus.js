@@ -161,7 +161,7 @@ export function buildGlomerulus(ctx) {
   G.add(arrows);
   const labels = new THREE.Group();
   const lab = (t, p) => { const l = labelSprite(t); l.position.copy(p); labels.add(l); };
-  lab('Blood in (afferent arteriole)', afferent.getPointAt(0.8).add(V(-38, -6, 10))); lab('Blood out (efferent arteriole)', efferent.getPointAt(0.42).add(V(40, 0, 10)));
+  lab('Blood in (afferent arteriole)', afferent.getPointAt(0.8).add(V(-52, -10, 14))); lab('Blood out (efferent arteriole)', efferent.getPointAt(0.42).add(V(40, 0, 10)));
   lab('Filtrate to the tubule', pctC.getPointAt(0.5).add(V(0, 34, 0))); lab('Capsule space (filtrate)', V(-30, -40, 86));
   G.add(labels);
 

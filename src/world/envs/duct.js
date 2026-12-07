@@ -122,8 +122,8 @@ export function buildDuct(ctx) {
   chans[2].z = HD - 0.2; // this channel sits on the cut edge and is shown in section
   const lipPts = [];
   for (let x = -HW; x < HW; x += spL) for (let z = -HD; z < HD; z += spL) lipPts.push([x + (rand() - 0.5) * spL * 0.35, Math.min(HD - 0.05, z + spL / 2 + (rand() - 0.5) * spL * 0.35)]);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(headR, 10, 7), bioMat({ color: 0x3fb7b0, roughness: 0.55, rimStrength: 0.1, key: 'duct-lip-head' }), lipPts.length * 2);
-  const tails = new THREE.InstancedMesh(new THREE.CylinderGeometry(headR * 0.26, headR * 0.2, TH * 0.78, 5), bioMat({ color: 0xe0cf98, roughness: 0.8, key: 'duct-lip-tail' }), lipPts.length * 4);
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(headR, low ? 6 : 8, low ? 4 : 5), bioMat({ color: 0x3fb7b0, roughness: 0.55, rimStrength: 0.1, key: 'duct-lip-head' }), lipPts.length * 2);
+  const tails = new THREE.InstancedMesh(new THREE.CylinderGeometry(headR * 0.26, headR * 0.2, TH * 0.78, low ? 4 : 5, 1, true), bioMat({ color: 0xe0cf98, roughness: 0.8, key: 'duct-lip-tail' }), lipPts.length * 4);
   heads.userData.pick = tails.userData.pick = 'phospholipid (cell membrane facing the filtrate)'; C.add(heads, tails);
   const lipTail = []; lipPts.forEach(() => { const e = []; for (let k = 0; k < 2; k++) e.push(new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3))); lipTail.push(e); });
   // one aquaporin subunit: an hourglass barrel with its own pore through the middle (open at both ends)

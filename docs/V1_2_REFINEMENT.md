@@ -189,7 +189,48 @@ These tests check geometry, text and structure. They do **not** show that a scen
 
 ## 7. Performance
 
-PERF_TABLE
+**How this was measured.**
+* Headless Chromium using the **SwiftShader software renderer** (no GPU), at 1280×800.
+* Each stop was given 3 s, and the mean frame rate over that time was recorded.
+* The numbers are **only useful as a comparison between 1.1 and 1.2 on the same machine**.
+* They are far below what a real GPU, including an integrated school-laptop GPU, would give. They are not a prediction for any device.
+* No physical laptop or tablet was tested.
+
+| Stop | 1.1 High fps | 1.2 High fps | 1.1 High triangles | 1.2 High triangles | 1.1 Low fps | 1.2 Low fps | 1.2 Low triangles |
+|---|---|---|---|---|---|---|---|
+| b_whole | 16.1 | 17.9 | 375k | 217k | 23.6 | 25.4 | 110k |
+| m_deam | 29.2 | 49.2 | 79k | 5k | 54.1 | 51.9 | 6k |
+| k_cut | 18.1 | 15.0 | 112k | 85k | 22.3 | 18.0 | 53k |
+| n_overview | 14.9 | 17.8 | 283k | 136k | 24.7 | 26.8 | 80k |
+| g_cap | 6.5 | 6.3 | 465k | 294k | 14.1 | 14.1 | 121k |
+| g_barrier | 21.3 | 21.7 | 366k | 238k | 31.6 | 30.1 | 117k |
+| p_lumen | 2.9 | 2.5 | 461k | 1,055k | 7.2 | 5.3 | 381k |
+| p_cell | 2.7 | 2.4 | 461k | 1,055k | 5.9 | 5.5 | 381k |
+| l_bottom | 8.5 | 7.0 | 113k | 69k | 15.3 | 14.7 | 30k |
+| d_lumen | 4.9 | 4.5 | 101k | 82k | 9.3 | 8.4 | 42k |
+| d_cell | 6.7 | 5.1 | 435k | 562k | 10.0 | 9.6 | 213k |
+| c_machine | 10.3 | 11.6 | 151k | 63k | 14.1 | 14.2 | 63k |
+| dy_fibres | 8.7 | 8.3 | 227k | 99k | 12.5 | 12.4 | 48k |
+
+**Observations**
+
+* **Triangle counts.** Most scenes draw fewer triangles than in 1.1.
+  * The exceptions are p_lumen and p_cell, which share one environment, and d_cell.
+  * In p_lumen and p_cell the cost is the instanced microvillus brush border (about 34k microvilli on High).
+  * In d_cell the cost is the new lipid bilayer.
+* **First measurements of 1.2.** The first runs of these scenes were 2.07M triangles (p_lumen) and 0.98M (d_cell).
+  * The microvillus and lipid geometry was then simplified:
+    * the microvillus capsule went from 60 to 30 triangles;
+    * the lipid heads became lower-poly spheres;
+    * the lipid tails became open-ended cylinders.
+  * This gave the figures above.
+  * Screenshots taken after the change showed no visible difference at the camera distance used.
+* **p_lumen is still the heaviest scene.**
+  * Under SwiftShader it runs about 15–25 % slower than in 1.1.
+  * Its frame rate is fill-rate-bound in software rendering, so the triangle count alone does not explain it.
+  * The Low preset roughly halves the microvillus density.
+* **No new expensive effects.** No post-processing, shadows or extra lights were added.
+* **Noise.** Differences of about ±2 fps between runs are noise.
 
 ## 8. Limitations and work not done in 1.2
 

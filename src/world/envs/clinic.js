@@ -114,7 +114,7 @@ export function buildClinic(ctx) {
   board.position.set(W - 0.03, 1.55, -1.5); board.rotation.y = -Math.PI / 2; board.userData.pick = 'comparison board'; G.add(board);
 
   env.updaters.push((dt, t) => { flows.forEach(f => f.update(dt)); rollers.rotation.z -= dt * 4; });
-  env.anchors = { patient: V(-2.4, 1.6, -2.0), machine: V(-1.33, 0.9, -2.08), donor: V(2.6 - 0.75 * 0.28, 1.32 - 0.75 * 0.28 + 0.12, -1.8 + 0.12), compare: V(W - 0.1, 2.25, -1.5) };
+  env.anchors = { patient: V(-2.4, 1.6, -2.0), machine: V(-1.33, 0.9, -2.08), donor: V(2.6 - 0.75 * 0.28, 1.32 - 0.75 * 0.28 + 0.12, -1.8 + 0.12), compare: V(W - 0.1, 0.72, -1.2) };
   env.vps = {
     c_room: vp([0.5, 1.6, 3.6], [0, 1.1, -1.8]),
     c_machine: vp([-0.6, 1.45, -0.8], [-1.3, 0.95, -2.3]),

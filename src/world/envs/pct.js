@@ -78,7 +78,7 @@ export function buildPCT(ctx) {
     for (let x = x0; x < x1; x += d) for (let j = 0; j < nA; j++) spots.push([x + (rand() - 0.5) * d * 0.8, (j + 0.5 + (rand() - 0.5) * 0.8) / nA * Math.PI * 2]);
   }
   const NMV = spots.length, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1), Qt = new THREE.Quaternion();
-  const mvGeo = new THREE.CapsuleGeometry(0.11, 0.6, 2, low ? 5 : 6); mvGeo.translate(0, 0.38, 0); // base sits on the membrane
+  const mvGeo = new THREE.CapsuleGeometry(0.11, 0.6, 1, low ? 4 : 5); mvGeo.translate(0, 0.38, 0); // base sits on the membrane
   const mv = new THREE.InstancedMesh(mvGeo, bioMat({ color: 0xf8dcb4, clip, roughness: 0.55, mottle: 0.1, rimStrength: 0.25 }), NMV);
   spots.forEach(([x, a], i) => {
     Q.setFromUnitVectors(V(0, 1, 0), V(0, -Math.cos(a), -Math.sin(a)));
